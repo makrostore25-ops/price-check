@@ -9,6 +9,11 @@ window.APP_CONFIG = {
   // ชื่อไฟล์มาตรฐาน (ใช้สำรองตอน GitHub ไม่ตอบ) แอปจะลองหา <ชื่อนี้>DD-MM-YYYY.pdf ย้อนหลังทีละวัน
   PDF_PREFIX: 'Pricing_Store025_',
 
+  // ฐานข้อมูลสินค้า (บาร์โค้ด → ART.NO) ใช้ชุดเดียวกับแอปขอป้ายราคา
+  // 1) Google Sheet ของแอป price-tag (อัปเดตล่าสุด)  2) สำรอง: products.json ใน repo price-tag
+  PRODUCTS_SHEET_URL: 'https://script.google.com/macros/s/AKfycbwx5SoUdGXEgUiC_VrU72k5d4XDt7ARs3YkM5Pgv0o98NXclWPTH_N8EyjB95gHI_xV5A/exec',
+  PRODUCTS_JSON_URL: '../price-tag/products.json',
+
   // เก็บข้อมูลย้อนหลังกี่ไฟล์ล่าสุด (ใช้กับกราฟประวัติราคา)
   KEEP_DAYS: 14,
 

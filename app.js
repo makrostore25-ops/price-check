@@ -145,6 +145,65 @@ $('#localFile').addEventListener('change', async e => {
   banner(null); rebuild();
 });
 
+// ---------- ฐานข้อมูลสินค้า: บาร์โค้ด → ART.NO (ชุดเดียวกับแอปขอป้ายราคา) ----------
+// กฎเดียวกับแอป price-tag:
+//  • 13 หลัก ขึ้นต้น 250000 → หลักที่ 7–12 คือ ART.NO   (2500002503151 → 250315)
+//  • 8 หลัก ขึ้นต้น 2 → หลักที่ 2–7                      (27593509 → 759350)
+//  • บาร์โค้ดอื่น (EAN 13 หลักของผู้ผลิต ฯลฯ) → ค้นในฐานข้อมูลสินค้า
+const strip0 = x => x.replace(/^0+(?=.)/, '');
+const art13 = c => /^250000\d{7}$/.test(c) ? strip0(c.slice(6, 12)) : '';
+const art8 = c => /^2\d{7}$/.test(c) ? strip0(c.slice(1, 7)) : '';
+const byBarcode = new Map(), master = new Map(); // barcode -> [art], art -> {d, dept}
+let prodInfo = { version: '', count: 0 };
+function indexProducts(obj) {
+  byBarcode.clear(); master.clear();
+  for (const [bc, art, descr, dept] of obj.items || []) {
+    const a = +String(art).replace(/\D/g, ''); if (!a) continue;
+    if (!master.has(a)) master.set(a, { d: String(descr || ''), dept: String(dept || '') });
+    if (!bc) continue;
+    const k = strip0(String(bc).trim()), arr = byBarcode.get(k);
+    if (!arr) byBarcode.set(k, [a]); else if (!arr.includes(a)) arr.push(a);
+  }
+  prodInfo = { version: obj.version || obj.updated || '', count: master.size };
+}
+const PC_KEY = location.origin + '/__pc_products__', PT_KEY = location.origin + '/__ptag_products__';
+async function loadProducts() {
+  // 1) สำเนาในเครื่อง (ของแอปนี้ หรือของแอปขอป้ายราคาที่อยู่เว็บเดียวกัน)
+  try {
+    const c = await caches.open('pc-products-v1'); let r = await c.match(PC_KEY);
+    if (!r) { const pt = await caches.open('ptag-db-v2'); r = await pt.match(PT_KEY) }
+    if (r) indexProducts(await r.json());
+  } catch (e) {}
+  refreshProducts();
+}
+async function saveProducts(obj) { try { const c = await caches.open('pc-products-v1'); await c.put(PC_KEY, new Response(JSON.stringify(obj), { headers: { 'content-type': 'application/json' } })) } catch (e) {} }
+async function refreshProducts() {
+  // 2) ฐานข้อมูลล่าสุดจาก Google Sheet ของแอปขอป้ายราคา
+  if (CFG.PRODUCTS_SHEET_URL) try {
+    const res = await fetch(`${CFG.PRODUCTS_SHEET_URL}?action=products&v=${encodeURIComponent(prodInfo.version)}`, { cache: 'no-store' });
+    const d = JSON.parse(await res.text());
+    if (d.ok) { if (!d.same) { const obj = { version: d.version, items: d.items || [] }; indexProducts(obj); saveProducts(obj) } return }
+  } catch (e) {}
+  // 3) สำรอง: ไฟล์ products.json
+  if (!prodInfo.count && CFG.PRODUCTS_JSON_URL) try {
+    const res = await fetch(CFG.PRODUCTS_JSON_URL, { cache: 'no-cache' });
+    if (res.ok) { const j = await res.json(); const obj = { version: j.updated || '', items: j.items || [] }; indexProducts(obj); saveProducts(obj) }
+  } catch (e) {}
+}
+// แปลงสิ่งที่สแกน/พิมพ์ เป็น ART.NO ที่น่าจะใช่ที่สุด
+function resolveArt(code) {
+  const c = String(code).replace(/\D/g, ''); if (!c) return null;
+  const cand = [];
+  const push = a => { a = +a; if (a && !cand.includes(a)) cand.push(a) };
+  push(art13(c)); (byBarcode.get(strip0(c)) || []).forEach(push); push(art8(c));
+  if (c.length <= 7) push(c); // พิมพ์ ART.NO เอง
+  if (!cand.length) return { art: null, code: c, via: '' };
+  const inToday = a => latest && latest.rows.some(r => r.art === a && r.dir !== 'S');
+  const inLatest = a => latest && latest.rows.some(r => r.art === a);
+  const art = cand.find(inToday) || cand.find(inLatest) || cand.find(a => byArt.has(a)) || cand[0];
+  return { art, code: c, via: c.length > 7 ? c : '' };
+}
+
 // ---------- UI helpers ----------
 let bannerTxt = null;
 function banner(text, frac, err) {
@@ -235,10 +294,11 @@ $('#list').addEventListener('click', e => {
 // ---------- scan mode ----------
 let recent = LS.get('pc-recent', []), current = null; // current = {art, state}
 function lookup(code) {
-  const digits = code.replace(/\D/g, ''); if (!digits || !latest) return null;
-  const art = +digits;
-  const r = latest.rows.find(x => x.art === art && x.dir !== 'S') || latest.rows.find(x => x.art === art);
-  return { art, r };
+  if (!latest) return null;
+  const res = resolveArt(code); if (!res) return null;
+  if (!res.art) return { art: null, r: null, code: res.code };
+  const r = latest.rows.find(x => x.art === res.art && x.dir !== 'S') || latest.rows.find(x => x.art === res.art);
+  return { art: res.art, r, code: res.via };
 }
 function renderScan() {
   const box = $('#result');
@@ -246,12 +306,13 @@ function renderScan() {
   if (!current) box.innerHTML = `<div class="welcome"><b>พร้อมสแกน</b>ใบวันที่ ${dayLbl(latest.day)} · เหลือ ${rowsToday().filter(r => !checked.has(key(r))).length.toLocaleString()} รายการที่ยังไม่เปลี่ยนป้าย</div>`;
   else {
     const { art, r } = current;
-    if (!r) box.innerHTML = `<div class="rcard"><div class="rhead none">ไม่อยู่ในใบปรับราคาวันนี้</div><div class="rbody"><span class="n">ART.NO ${art}</span><span class="m">ไม่ต้องเปลี่ยนป้าย</span></div></div>`;
+    if (!art) box.innerHTML = `<div class="rcard"><div class="rhead none">ไม่รู้จักบาร์โค้ดนี้</div><div class="rbody"><span class="n">${esc(current.code)}</span><span class="m">${prodInfo.count ? 'ไม่พบในฐานข้อมูลสินค้า ลองพิมพ์ ART.NO แทน' : 'ยังโหลดฐานข้อมูลสินค้าไม่ได้ ลองพิมพ์ ART.NO แทน'}</span></div></div>`;
+    else if (!r) { const m = master.get(art); box.innerHTML = `<div class="rcard"><div class="rhead none">ไม่อยู่ในใบปรับราคาวันนี้</div><div class="rbody"><span class="n">${esc(m ? m.d : 'ART.NO ' + art)}</span><span class="m">ART.NO ${art}${current.code ? ' · สแกน ' + esc(current.code) : ''} · ไม่ต้องเปลี่ยนป้าย</span></div></div>` }
     else if (r.dir === 'S') box.innerHTML = `<div class="rcard"><div class="rhead none">ราคาไม่เปลี่ยน</div><div class="rbody"><span class="n">${esc(r.desc)}</span><span class="m">ART.NO ${r.art} · ${esc(r.div)}</span><div class="rprice"><span class="now">${fmt(r.n)}</span></div></div></div>`;
     else {
       const on = checked.has(key(r)), up = r.dir === 'U', c = up ? 'var(--up)' : 'var(--dn)', d = r.n - r.o;
       box.innerHTML = `<div class="rcard"><div class="rhead ${on ? 'done' : 'need'}">${on ? '✓ เปลี่ยนป้ายแล้ว' : `ต้องเปลี่ยนป้าย · ราคา${up ? 'ขึ้น' : 'ลง'}`}${abn(r) ? ' · ⚠' : ''}</div>`
-        + `<div class="rbody"><span class="n">${esc(r.desc)}</span><span class="m">ART.NO ${r.art} · ${esc(r.div)} · Stock ${r.st.toLocaleString()}</span>`
+        + `<div class="rbody"><span class="n">${esc(r.desc)}</span><span class="m">ART.NO ${r.art} · ${esc(r.div)} · Stock ${r.st.toLocaleString()}${current.code ? '<br>สแกน ' + esc(current.code) : ''}</span>`
         + `<div class="rprice"><div><span class="m">ราคาใหม่</span><div class="now" style="color:${c}">${fmt(r.n)}</div></div><div class="old"><s>${fmt(r.o)}</s><span style="color:${c}">${up ? '▲ +' : '▼ −'}${fmt(Math.abs(d))}</span></div></div></div></div>`
         + `<div class="acts"><button class="btn pri${on ? ' undo' : ''}" id="doneBtn">${on ? 'ยกเลิกติ๊ก' : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:26px;height:26px;stroke-width:2.8"><path d="M5 12l5 5L20 7"/></svg>เปลี่ยนแล้ว'}</button><button class="btn" id="skipBtn">${on ? 'ถัดไป' : 'ข้าม'}</button></div>`;
     }
@@ -267,9 +328,11 @@ function doScan(code) {
   const res = lookup(code);
   if (!res) { toast('ไม่พบข้อมูล'); return }
   current = res;
-  const name = res.r ? res.r.desc : 'ART.NO ' + res.art;
-  recent = [{ art: res.art, name }].concat(recent.filter(x => x.art !== res.art)).slice(0, 8); LS.set('pc-recent', recent);
-  if (navigator.vibrate) navigator.vibrate(res.r && res.r.dir !== 'S' && !checked.has(key(res.r)) ? [60, 40, 60] : 40);
+  if (res.art) {
+    const m = master.get(res.art), name = res.r ? res.r.desc : m ? m.d : 'ART.NO ' + res.art;
+    recent = [{ art: res.art, name }].concat(recent.filter(x => x.art !== res.art)).slice(0, 8); LS.set('pc-recent', recent);
+  }
+  if (navigator.vibrate) navigator.vibrate(!res.art ? 300 : res.r && res.r.dir !== 'S' && !checked.has(key(res.r)) ? [60, 40, 60] : 40);
   renderScan(); refocus();
 }
 function refocus() { if (mode === 'scan' && $('#detail').hidden) { const q = $('#q'); q.value = ''; q.setAttribute('inputmode', 'none'); setTimeout(() => q.focus({ preventScroll: true }), 30) } }
@@ -290,6 +353,7 @@ $('#searchForm').addEventListener('submit', e => {
   const v = $('#q').value.trim(); if (!v) return;
   if (mode === 'scan') { doScan(v); return }
   const res = /^\d{4,}$/.test(v) ? lookup(v) : null;
+  if (res && res.art && !byArt.has(res.art)) { toast(`ART.NO ${res.art} ไม่มีการปรับราคา`); $('#q').select(); return }
   if (res && byArt.has(res.art)) { openDetail(res.art); $('#q').value = ''; st.q = ''; renderList(); }
 });
 let qt; $('#q').addEventListener('input', e => { if (mode === 'scan') return; clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; st.lim = 120; renderList() }, 150) });
@@ -394,5 +458,7 @@ $('#camClose').addEventListener('click', closeCam);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - LS.get('pc-synced', 0) > 15 * 60e3) sync() });
 if (params.has('local')) showLocal();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+loadProducts();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshProducts() });
 dbAll().then(all => { for (const o of all) DAYS.set(o.day, o); rebuild(); refocus(); sync() });
 })();
