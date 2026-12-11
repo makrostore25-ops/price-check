@@ -1,0 +1,398 @@
+/* เช็คราคา — web app สำหรับมือถือและ HHT
+   อ่าน PDF ใบ Price Change Check จากโฟลเดอร์ pdf/ ใน repo GitHub (เว็บเดียวกับแอป)
+   ข้อมูลที่อ่านแล้วเก็บใน IndexedDB (ใช้ออฟไลน์ได้) · การติ๊กเปลี่ยนป้ายเก็บใน localStorage ของแต่ละเครื่อง */
+(() => {
+'use strict';
+const CFG = Object.assign({ KEEP_DAYS: 14, ABNORMAL_PCT: 30 }, window.APP_CONFIG || {});
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const TM = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const dayLbl = d => d.slice(0, 2) + ' ' + TM[+d.slice(3, 5) - 1];
+const dnum = d => d.slice(6) + d.slice(3, 5) + d.slice(0, 2);
+const params = new URLSearchParams(location.search);
+
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+
+// ---------- storage ----------
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v) } catch (e) { return d } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} }
+};
+let checked = new Set(LS.get('pc-checked-v1', []));
+const saveChecked = () => LS.set('pc-checked-v1', [...checked]);
+const key = r => r.day + '|' + r.art + '|' + r.t;
+
+const idb = () => new Promise((ok, no) => {
+  try {
+    const q = indexedDB.open('price-check', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('days', { keyPath: 'day' });
+    q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
+  } catch (e) { no(e) }
+});
+async function dbAll() { try { const db = await idb(); return await new Promise((ok, no) => { const q = db.transaction('days').objectStore('days').getAll(); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error) }) } catch (e) { return [] } }
+async function dbPut(o) { try { const db = await idb(); db.transaction('days', 'readwrite').objectStore('days').put(o) } catch (e) {} }
+async function dbDel(day) { try { const db = await idb(); db.transaction('days', 'readwrite').objectStore('days').delete(day) } catch (e) {} }
+
+// ---------- data ----------
+const DAYS = new Map(); // day -> {day, store, summary, rows, ok, fileId, modified, name}
+let latest = null, byArt = new Map();
+function rebuild() {
+  const days = [...DAYS.keys()].sort((a, b) => dnum(a).localeCompare(dnum(b)));
+  latest = days.length ? DAYS.get(days[days.length - 1]) : null;
+  byArt = new Map();
+  for (const d of days) for (const r of DAYS.get(d).rows) { r.day = d; (byArt.get(r.art) || byArt.set(r.art, []).get(r.art)).push(r) }
+  const store = latest && latest.store;
+  $('#ttl').textContent = 'เช็คราคา' + (store ? ' · ' + store : '');
+  document.title = $('#ttl').textContent;
+  // drop checks of days no longer kept
+  const keep = new Set(days); let changed = false;
+  for (const k of checked) if (!keep.has(k.split('|')[0])) { checked.delete(k); changed = true }
+  if (changed) saveChecked();
+  render();
+}
+const pct = r => r.o ? (r.n - r.o) / r.o * 100 : 0;
+const abn = r => r.dir !== 'S' && (!!r.al || Math.abs(pct(r)) >= CFG.ABNORMAL_PCT);
+function verify(p) {
+  const c = {}; for (const r of p.rows) if (r.dir !== 'S') c[r.div + r.dir] = (c[r.div + r.dir] || 0) + 1;
+  const ks = Object.keys(p.summary).filter(x => x !== 'Total'); if (!ks.length) return null;
+  return ks.every(x => (c[x + 'U'] || 0) === p.summary[x][0] && (c[x + 'D'] || 0) === p.summary[x][1]);
+}
+async function parsePdf(buf, label, onPage) {
+  const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf), disableFontFace: true, isEvalSupported: false }).promise;
+  let text = '';
+  for (let p = 1; p <= doc.numPages; p++) {
+    const tc = await (await doc.getPage(p)).getTextContent();
+    text += PCParser.itemsToText(tc.items);
+    if (onPage && (p % 4 === 0 || p === doc.numPages)) onPage(p, doc.numPages);
+  }
+  doc.destroy();
+  const r = PCParser.parseText(text);
+  if (!r.day || !r.rows.length) throw new Error(label + ': ไม่พบรายการราคา');
+  return r;
+}
+
+// ---------- PDF source: โฟลเดอร์ pdf/ ใน repo GitHub (เว็บเดียวกับแอป) ----------
+const nameDay = n => { const m = n.match(/(\d{2})-(\d{2})-(\d{4})/); return m ? m[0] : null };
+const gh = (() => { // makrostore25-ops.github.io/price-check/ -> owner, repo
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/i); if (!m) return null;
+  const seg = location.pathname.split('/').filter(Boolean);
+  return { owner: CFG.GITHUB_OWNER || m[1], repo: CFG.GITHUB_REPO || seg[0] || (m[1] + '.github.io') };
+})();
+const folder = (CFG.PDF_FOLDER || 'pdf').replace(/^\/|\/$/g, '');
+const configured = !!gh || params.has('repo');
+async function listFiles() {
+  // 1) ถาม GitHub ว่ามีไฟล์อะไรในโฟลเดอร์ pdf (ได้ชื่อไฟล์และ sha ที่เปลี่ยนเมื่อไฟล์ถูกแก้)
+  if (gh) try {
+    const res = await fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/${folder}?ref=${encodeURIComponent(CFG.BRANCH || 'main')}`, { cache: 'no-cache' });
+    if (res.ok) return (await res.json()).filter(f => f.type === 'file' && /\.pdf$/i.test(f.name)).map(f => ({ name: f.name, id: f.sha, url: folder + '/' + encodeURIComponent(f.name) }));
+  } catch (e) {}
+  // 2) สำรอง (เช่น GitHub จำกัดจำนวนครั้ง): ลองหาไฟล์ตามชื่อมาตรฐานย้อนหลังทีละวัน
+  const out = [], now = new Date();
+  for (let i = 0; i < CFG.KEEP_DAYS * 2 && out.length < CFG.KEEP_DAYS; i++) {
+    const d = new Date(now); d.setDate(now.getDate() - i);
+    const ds = String(d.getDate()).padStart(2, '0') + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + d.getFullYear();
+    const name = (CFG.PDF_PREFIX || 'Pricing_Store025_') + ds + '.pdf', url = folder + '/' + encodeURIComponent(name);
+    try { const r = await fetch(url, { method: 'HEAD', cache: 'no-cache' }); if (r.ok) out.push({ name, url, id: r.headers.get('etag') || r.headers.get('last-modified') || name }) } catch (e) {}
+  }
+  if (!out.length && !navigator.onLine) throw new Error('offline');
+  return out;
+}
+let syncing = false;
+async function sync(manual) {
+  if (syncing) return;
+  if (!configured) { showLocal(); return }
+  syncing = true; $('#syncBtn').classList.add('spin');
+  try {
+    const files = (await listFiles()).map(f => ({ ...f, day: nameDay(f.name) })).filter(f => f.day);
+    const per = new Map(); for (const f of files) per.set(f.day, f);
+    const want = [...per.values()].sort((a, b) => dnum(b.day).localeCompare(dnum(a.day))).slice(0, CFG.KEEP_DAYS);
+    const todo = want.filter(f => { const o = DAYS.get(f.day); return !o || o.fileId !== f.id });
+    let fail = 0;
+    for (let i = 0; i < todo.length; i++) {
+      const f = todo[i];
+      banner(`กำลังอ่าน ${f.name} (${i + 1}/${todo.length})`, 0);
+      const res = await fetch(f.url, { cache: 'no-cache' });
+      if (!res.ok) { fail++; continue } // เพิ่งอัป เว็บยังไม่อัปเดต: รอบหน้าค่อยอ่าน
+      const p = await parsePdf(await res.arrayBuffer(), f.name, (a, b) => banner(`กำลังอ่าน ${f.name} (${i + 1}/${todo.length})`, a / b));
+      const o = { day: p.day, store: p.store, summary: p.summary, rows: p.rows, ok: verify(p), fileId: f.id, name: f.name };
+      DAYS.set(o.day, o); dbPut(o);
+    }
+    if (want.length) { const keep = new Set(want.map(f => f.day)); for (const d of [...DAYS.keys()]) if (!keep.has(d)) { DAYS.delete(d); dbDel(d) } }
+    LS.set('pc-synced', Date.now());
+    banner(fail ? `มี ${fail} ไฟล์ที่เพิ่งอัปและเว็บยังไม่พร้อม — รอ 1–2 นาทีแล้วกดรีเฟรช` : null); rebuild();
+    if (manual && !fail) toast(todo.length ? `อัปเดตแล้ว ${todo.length} ไฟล์` : 'ข้อมูลล่าสุดแล้ว');
+  } catch (e) {
+    console.error(e);
+    const off = !navigator.onLine || /Failed to fetch|NetworkError|offline/i.test(e.message);
+    banner(off ? 'ออฟไลน์อยู่ — ใช้ข้อมูลที่เก็บไว้ในเครื่อง' : 'ดึงไฟล์ PDF ไม่สำเร็จ — ลองกดรีเฟรชอีกครั้ง', null, !off);
+    rebuild();
+  } finally { syncing = false; $('#syncBtn').classList.remove('spin') }
+}
+function showLocal() {
+  $('#localBox').hidden = false;
+  if (!configured) banner('ยังไม่ได้เปิดจาก GitHub Pages — ทดสอบด้วยการเลือกไฟล์ PDF จากเครื่องได้', null);
+}
+$('#localFile').addEventListener('change', async e => {
+  const fs = [...e.target.files]; e.target.value = '';
+  for (let i = 0; i < fs.length; i++) {
+    try {
+      const p = await parsePdf(await fs[i].arrayBuffer(), fs[i].name, (a, b) => banner(`กำลังอ่าน ${fs[i].name} (${i + 1}/${fs.length})`, a / b));
+      const o = { day: p.day, store: p.store, summary: p.summary, rows: p.rows, ok: verify(p), fileId: 'local', name: fs[i].name };
+      DAYS.set(o.day, o); dbPut(o);
+    } catch (err) { toast(fs[i].name + ' อ่านไม่ได้') }
+  }
+  banner(null); rebuild();
+});
+
+// ---------- UI helpers ----------
+let bannerTxt = null;
+function banner(text, frac, err) {
+  const b = $('#banner'); bannerTxt = text;
+  if (!text) { b.hidden = true; renderBannerWarn(); return }
+  b.hidden = false; b.className = 'banner' + (err ? ' err' : '');
+  b.innerHTML = esc(text) + (frac != null ? `<div class="bar2"><u style="width:${Math.round(frac * 100)}%"></u></div>` : '');
+}
+function renderBannerWarn() {
+  if (bannerTxt || !latest || latest.ok !== false) return;
+  const b = $('#banner'); b.hidden = false; b.className = 'banner err';
+  b.textContent = `⚠ ไฟล์ ${dayLbl(latest.day)} อ่านแล้วยอดขึ้น/ลงไม่ตรงกับใบปะหน้า — เช็คกับใบ PDF ก่อนใช้`;
+}
+const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2000) };
+function subLine() {
+  if (!latest) { $('#sub').textContent = configured ? 'ยังไม่มีข้อมูล — อัป PDF ลงโฟลเดอร์ pdf ใน GitHub' : 'โหมดทดสอบ'; return }
+  const t = LS.get('pc-synced', 0), tt = t ? new Date(t).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น. · ' : '';
+  $('#sub').textContent = `อัปเดต ${tt}ใบวันที่ ${dayLbl(latest.day)} ${latest.day.slice(6)}`;
+}
+
+// ---------- list mode ----------
+const st = { pending: true, abn: false, div: '', q: '', lim: 120 };
+let mode = params.get('mode') || LS.get('pc-mode', 'list');
+function rowsToday() { return latest ? latest.rows.filter(r => r.dir !== 'S') : [] }
+function filtered() {
+  const q = st.q.trim().toLowerCase();
+  return rowsToday().filter(r => (!st.pending || !checked.has(key(r))) && (!st.abn || abn(r)) && (!st.div || r.div === st.div)
+    && (!q || String(r.art).includes(q) || r.desc.toLowerCase().includes(q)));
+}
+function render() {
+  subLine(); renderBannerWarn();
+  document.body.classList.toggle('scan', mode === 'scan');
+  $('#modeBtn').classList.toggle('on', mode === 'scan');
+  $('#modeBtn').setAttribute('aria-label', mode === 'scan' ? 'กลับไปโหมดรายการ' : 'เปิดโหมดสแกน');
+  $('#listView').hidden = mode === 'scan'; $('#scanView').hidden = mode !== 'scan'; $('#scanHint').hidden = mode !== 'scan';
+  $('#q').setAttribute('inputmode', mode === 'scan' ? 'none' : 'search');
+  $('#q').placeholder = mode === 'scan' ? 'สแกน หรือพิมพ์ ART.NO' : 'สแกน / พิมพ์ ART.NO หรือชื่อสินค้า';
+  mode === 'scan' ? renderScan() : renderList();
+}
+function renderList() {
+  const all = rowsToday(), done = all.filter(r => checked.has(key(r))).length, up = all.filter(r => r.dir === 'U').length;
+  $('#pDone').textContent = done.toLocaleString(); $('#pAll').textContent = all.length.toLocaleString();
+  $('#pBar').style.width = (all.length ? done / all.length * 100 : 0) + '%';
+  $('#sUp').textContent = `▲ ขึ้น ${up.toLocaleString()}`; $('#sDn').textContent = `▼ ลง ${(all.length - up).toLocaleString()}`;
+  const ab = all.filter(abn).length; $('#sAb').textContent = ab ? `⚠ ผิดปกติ ${ab}` : '';
+  const pend = all.length - done, divs = [...new Set(all.map(r => r.div))].sort((a, b) => parseInt(a) - parseInt(b));
+  const cnt = d => all.filter(r => r.div === d && (!st.pending || !checked.has(key(r)))).length;
+  $('#chips').innerHTML = `<button class="chip" data-f="pending" aria-pressed="${st.pending}">ยังไม่เช็ค ${pend.toLocaleString()}</button>`
+    + (ab ? `<button class="chip" data-f="abn" aria-pressed="${st.abn}">⚠ ผิดปกติ</button>` : '')
+    + divs.map(d => `<button class="chip" data-div="${esc(d)}" aria-pressed="${st.div === d}">${esc(d.replace(/^\d+\./, ''))} ${cnt(d)}</button>`).join('');
+  const rs = filtered();
+  if (!latest) { $('#list').innerHTML = `<div class="welcome"><b>ยังไม่มีข้อมูล</b>${configured ? 'อัปไฟล์ PDF ลงโฟลเดอร์ pdf ใน repo GitHub แล้วกดปุ่มรีเฟรชมุมขวาบน' : 'เลือกไฟล์ PDF ทดสอบด้านล่าง'}</div>`; return }
+  if (!rs.length) { $('#list').innerHTML = `<p class="empty">${st.pending && !st.q && !st.div && !st.abn ? 'เปลี่ยนป้ายครบทุกรายการแล้ว' : 'ไม่มีรายการตามตัวกรองนี้'}</p>`; return }
+  let h = '', lastD = '', lastG = '';
+  for (const r of rs.slice(0, st.lim)) {
+    if (r.div !== lastD) { lastD = r.div; lastG = ''; h += `<div class="grp div">${esc(r.div)}</div>` }
+    if (r.grp !== lastG) { lastG = r.grp; h += `<div class="grp">${esc(r.grp)}</div>` }
+    h += itemHtml(r);
+  }
+  if (rs.length > st.lim) h += `<button class="more" id="more">แสดงเพิ่ม (อีก ${(rs.length - st.lim).toLocaleString()} รายการ)</button>`;
+  $('#list').innerHTML = h;
+}
+function itemHtml(r) {
+  const on = checked.has(key(r)), c = r.dir === 'U' ? 'up' : 'dn', a = r.dir === 'U' ? '▲' : '▼';
+  return `<div class="item${on ? ' done' : ''}"><input type="checkbox" data-k="${esc(key(r))}" ${on ? 'checked' : ''} aria-label="เปลี่ยนป้ายแล้ว ${r.art}">`
+    + `<button class="nm" data-a="${r.art}"><b>${esc(r.desc)}</b><small>${abn(r) ? `<span class="tag w">⚠ ${pct(r) > 0 ? '+' : ''}${pct(r).toFixed(0)}%</span>` : ''}${r.art} · ${esc(r.t.slice(0, 5))}</small></button>`
+    + `<span class="px"><s>${fmt(r.o)}</s><b class="${c}">${a} ${fmt(r.n)}</b></span></div>`;
+}
+$('#chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  if (b.dataset.f === 'pending') st.pending = !st.pending;
+  else if (b.dataset.f === 'abn') st.abn = !st.abn;
+  else st.div = st.div === b.dataset.div ? '' : b.dataset.div;
+  st.lim = 120; renderList();
+});
+$('#list').addEventListener('change', e => {
+  const c = e.target.closest('input[data-k]'); if (!c) return;
+  c.checked ? checked.add(c.dataset.k) : checked.delete(c.dataset.k); saveChecked();
+  c.closest('.item').classList.toggle('done', c.checked);
+  const all = rowsToday(), done = all.filter(r => checked.has(key(r))).length;
+  $('#pDone').textContent = done.toLocaleString(); $('#pBar').style.width = (all.length ? done / all.length * 100 : 0) + '%';
+});
+$('#list').addEventListener('click', e => {
+  if (e.target.id === 'more') { st.lim += 120; renderList(); return }
+  const n = e.target.closest('.nm'); if (n) openDetail(+n.dataset.a);
+});
+
+// ---------- scan mode ----------
+let recent = LS.get('pc-recent', []), current = null; // current = {art, state}
+function lookup(code) {
+  const digits = code.replace(/\D/g, ''); if (!digits || !latest) return null;
+  const art = +digits;
+  const r = latest.rows.find(x => x.art === art && x.dir !== 'S') || latest.rows.find(x => x.art === art);
+  return { art, r };
+}
+function renderScan() {
+  const box = $('#result');
+  if (!latest) { box.innerHTML = `<div class="welcome"><b>ยังไม่มีข้อมูล</b>อัปไฟล์ PDF ลงโฟลเดอร์ pdf ใน GitHub ก่อน แล้วค่อยสแกน</div>`; $('#recent').innerHTML = ''; return }
+  if (!current) box.innerHTML = `<div class="welcome"><b>พร้อมสแกน</b>ใบวันที่ ${dayLbl(latest.day)} · เหลือ ${rowsToday().filter(r => !checked.has(key(r))).length.toLocaleString()} รายการที่ยังไม่เปลี่ยนป้าย</div>`;
+  else {
+    const { art, r } = current;
+    if (!r) box.innerHTML = `<div class="rcard"><div class="rhead none">ไม่อยู่ในใบปรับราคาวันนี้</div><div class="rbody"><span class="n">ART.NO ${art}</span><span class="m">ไม่ต้องเปลี่ยนป้าย</span></div></div>`;
+    else if (r.dir === 'S') box.innerHTML = `<div class="rcard"><div class="rhead none">ราคาไม่เปลี่ยน</div><div class="rbody"><span class="n">${esc(r.desc)}</span><span class="m">ART.NO ${r.art} · ${esc(r.div)}</span><div class="rprice"><span class="now">${fmt(r.n)}</span></div></div></div>`;
+    else {
+      const on = checked.has(key(r)), up = r.dir === 'U', c = up ? 'var(--up)' : 'var(--dn)', d = r.n - r.o;
+      box.innerHTML = `<div class="rcard"><div class="rhead ${on ? 'done' : 'need'}">${on ? '✓ เปลี่ยนป้ายแล้ว' : `ต้องเปลี่ยนป้าย · ราคา${up ? 'ขึ้น' : 'ลง'}`}${abn(r) ? ' · ⚠' : ''}</div>`
+        + `<div class="rbody"><span class="n">${esc(r.desc)}</span><span class="m">ART.NO ${r.art} · ${esc(r.div)} · Stock ${r.st.toLocaleString()}</span>`
+        + `<div class="rprice"><div><span class="m">ราคาใหม่</span><div class="now" style="color:${c}">${fmt(r.n)}</div></div><div class="old"><s>${fmt(r.o)}</s><span style="color:${c}">${up ? '▲ +' : '▼ −'}${fmt(Math.abs(d))}</span></div></div></div></div>`
+        + `<div class="acts"><button class="btn pri${on ? ' undo' : ''}" id="doneBtn">${on ? 'ยกเลิกติ๊ก' : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:26px;height:26px;stroke-width:2.8"><path d="M5 12l5 5L20 7"/></svg>เปลี่ยนแล้ว'}</button><button class="btn" id="skipBtn">${on ? 'ถัดไป' : 'ข้าม'}</button></div>`;
+    }
+  }
+  $('#recent').innerHTML = recent.length ? recent.map(x => {
+    const r = latest.rows.find(y => y.art === x.art && y.dir !== 'S');
+    const on = r && checked.has(key(r)), col = !r ? '#8b7a90' : on ? 'var(--ok)' : 'var(--brass)';
+    const st = !r ? 'ไม่ต้องเปลี่ยน' : on ? `${fmt(r.o)} → ${fmt(r.n)}` : 'ยังไม่เปลี่ยน';
+    return `<button class="rec" data-a="${x.art}"><i style="background:${col}">${!r ? '–' : on ? '✓' : '!'}</i><span>${esc(x.name)}</span><small style="color:${!r ? 'var(--mute)' : on ? 'var(--dn)' : 'var(--warn)'}">${st}</small></button>`;
+  }).join('') : '<p class="empty" style="padding:16px">ยังไม่มีการสแกน</p>';
+}
+function doScan(code) {
+  const res = lookup(code);
+  if (!res) { toast('ไม่พบข้อมูล'); return }
+  current = res;
+  const name = res.r ? res.r.desc : 'ART.NO ' + res.art;
+  recent = [{ art: res.art, name }].concat(recent.filter(x => x.art !== res.art)).slice(0, 8); LS.set('pc-recent', recent);
+  if (navigator.vibrate) navigator.vibrate(res.r && res.r.dir !== 'S' && !checked.has(key(res.r)) ? [60, 40, 60] : 40);
+  renderScan(); refocus();
+}
+function refocus() { if (mode === 'scan' && $('#detail').hidden) { const q = $('#q'); q.value = ''; q.setAttribute('inputmode', 'none'); setTimeout(() => q.focus({ preventScroll: true }), 30) } }
+$('#scanView').addEventListener('click', e => {
+  if (e.target.closest('#doneBtn') && current && current.r) {
+    const k = key(current.r); checked.has(k) ? checked.delete(k) : checked.add(k); saveChecked();
+    if (checked.has(k)) { toast('บันทึกแล้ว · สแกนตัวถัดไปได้เลย'); current = null }
+    renderScan(); refocus(); return;
+  }
+  if (e.target.closest('#skipBtn')) { current = null; renderScan(); refocus(); return }
+  const rc = e.target.closest('.rec'); if (rc) openDetail(+rc.dataset.a);
+});
+$('#q').addEventListener('pointerdown', () => { if (mode === 'scan') $('#q').setAttribute('inputmode', 'numeric') });
+
+// ---------- search / scanner input ----------
+$('#searchForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('#q').value.trim(); if (!v) return;
+  if (mode === 'scan') { doScan(v); return }
+  const res = /^\d{4,}$/.test(v) ? lookup(v) : null;
+  if (res && byArt.has(res.art)) { openDetail(res.art); $('#q').value = ''; st.q = ''; renderList(); }
+});
+let qt; $('#q').addEventListener('input', e => { if (mode === 'scan') return; clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; st.lim = 120; renderList() }, 150) });
+$('#modeBtn').addEventListener('click', () => { mode = mode === 'scan' ? 'list' : 'scan'; LS.set('pc-mode', mode); current = null; $('#q').value = ''; st.q = ''; render(); refocus() });
+$('#syncBtn').addEventListener('click', () => sync(true));
+
+// ---------- detail ----------
+let detailArt = null;
+function openDetail(art) {
+  const rs = (byArt.get(art) || []).slice().sort((a, b) => dnum(a.day).localeCompare(dnum(b.day)));
+  if (!rs.length) { toast('ไม่พบสินค้า ' + art); return }
+  detailArt = art;
+  const ch = rs.filter(r => r.dir !== 'S');
+  const r = (latest && latest.rows.find(x => x.art === art && x.dir !== 'S')) || ch[ch.length - 1] || rs[rs.length - 1];
+  const isToday = latest && r.day === latest.day && r.dir !== 'S', on = checked.has(key(r)), d = r.n - r.o, D = r.dir === 'D';
+  $('#dbody').innerHTML = `<div><h2>${esc(r.desc)}</h2><div class="meta">ART.NO ${r.art} · ${esc(r.div)} · ${esc(r.grp)}</div></div>`
+    + `<section class="pcard"><span class="l">ราคาใหม่ · ${dayLbl(r.day)} ${esc(r.t.slice(0, 5))} น.</span><span class="l r">ราคาเดิม</span>`
+    + `<span class="now ${r.dir}">${fmt(r.n)}</span><span class="old r">${fmt(r.o)}</span>`
+    + `<span class="chg ${r.dir}">${r.dir === 'S' ? 'ราคาไม่เปลี่ยน' : `${D ? '▼ ลด' : '▲ เพิ่ม'} ${fmt(Math.abs(d))} บาท (${pct(r) > 0 ? '+' : '−'}${Math.abs(pct(r)).toFixed(1)}%)`}</span><span class="warn r">${abn(r) ? '⚠ ผิดปกติ' : ''}</span></section>`
+    + (isToday ? `<button class="btn pri${on ? ' undo' : ''}" id="dDone">${on ? '✓ เปลี่ยนป้ายแล้ว · กดเพื่อยกเลิก' : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;stroke-width:2.6"><path d="M5 12l5 5L20 7"/></svg>เปลี่ยนป้ายแล้ว'}</button>` : `<p class="meta">ไม่อยู่ในใบปรับราคาวันนี้ (ใบล่าสุดที่มี: ${dayLbl(r.day)})</p>`)
+    + `<section class="chart"><div class="h"><b>ประวัติราคา</b><span>ปรับ ${ch.length} ครั้งใน ${DAYS.size} วันที่มีไฟล์</span></div><div class="fig" id="fig"><svg id="pc" role="img" aria-label="กราฟประวัติราคา"></svg></div></section>`
+    + `<section class="hist">${ch.slice().reverse().map(x => `<div><span>${dayLbl(x.day)} <small>${esc(x.t.slice(0, 5))}</small></span><s>${fmt(x.o)}</s><b class="${x.dir === 'U' ? 'up' : 'dn'}">${x.dir === 'U' ? '▲' : '▼'} ${fmt(x.n)}</b></div>`).join('')}</section>`;
+  $('#detail').hidden = false; $('#detail').scrollTop = 0;
+  if (history.state !== 'detail') history.pushState('detail', '');
+  drawChart(rs);
+}
+function closeDetail() { $('#detail').hidden = true; detailArt = null; render(); refocus() }
+$('#backBtn').addEventListener('click', () => history.state === 'detail' ? history.back() : closeDetail());
+window.addEventListener('popstate', () => { if (!$('#detail').hidden) closeDetail() });
+$('#dbody').addEventListener('click', e => {
+  if (!e.target.closest('#dDone')) return;
+  const r = latest.rows.find(x => x.art === detailArt && x.dir !== 'S'); if (!r) return;
+  const k = key(r); checked.has(k) ? checked.delete(k) : checked.add(k); saveChecked();
+  openDetail(detailArt); if (checked.has(k)) toast('บันทึกแล้ว');
+});
+
+// price chart: step line with rounded corners
+function rstep(p, rad) {
+  let d = `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
+  for (let i = 1; i < p.length; i++) {
+    const [x0, y0] = p[i - 1], [x, y] = p[i];
+    if (Math.abs(y - y0) < .5) { d += ` L${x.toFixed(1)} ${y.toFixed(1)}`; continue }
+    const r = Math.min(rad, Math.abs(y - y0) / 2, (x - x0) / 2 || rad), sy = y > y0 ? 1 : -1;
+    d += ` L${(x - r).toFixed(1)} ${y0.toFixed(1)} Q${x.toFixed(1)} ${y0.toFixed(1)} ${x.toFixed(1)} ${(y0 + sy * r).toFixed(1)} L${x.toFixed(1)} ${(y - sy * r).toFixed(1)} Q${x.toFixed(1)} ${y.toFixed(1)} ${(x + r).toFixed(1)} ${y.toFixed(1)}`;
+  }
+  return d;
+}
+let chartRows = null;
+function drawChart(rs) {
+  if (rs) chartRows = rs; rs = chartRows;
+  const s = $('#pc'); if (!s || !rs) return;
+  const W = s.clientWidth, H = s.clientHeight; if (!W || !H) return;
+  const days = [...DAYS.keys()].sort((a, b) => dnum(a).localeCompare(dnum(b))), n = days.length, ix = new Map(days.map((d, i) => [d, i]));
+  const Lm = 36, R = 16, T = 30, B = 28;
+  const ch = rs.filter(r => r.dir !== 'S'), first = ch[0] || rs[0];
+  const vals = rs.flatMap(r => [r.o, r.n]); let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = Math.max((hi - lo) * .22, hi * .05, 1); lo = Math.max(0, lo - pad); hi += pad;
+  const X = i => n < 2 ? (Lm + W - R) / 2 : Lm + (W - Lm - R) * i / (n - 1), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const nz = v => { const p = 10 ** Math.floor(Math.log10(v)), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p }, stp = nz((hi - lo) / 3);
+  let g = `<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2b84b" stop-opacity=".4"/><stop offset="1" stop-color="#f2b84b" stop-opacity="0"/></linearGradient></defs>`;
+  for (let v = Math.ceil(lo / stp) * stp; v <= hi + 1e-9; v += stp) { const y = Y(v); g += `<line x1="${Lm}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#ead8b8"/><text x="${Lm - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#6e5a73">${(Math.round(v * 100) / 100).toLocaleString()}</text>` }
+  const step = Math.max(1, Math.ceil(n / (W < 360 ? 6 : 11)));
+  days.forEach((d, i) => {
+    const r = ch.find(x => x.day === d);
+    if (r) g += `<rect x="${X(i) - 10}" y="${T - 14}" width="20" height="${H - T - B + 14}" rx="10" fill="${r.dir === 'U' ? '#d7263d' : '#0f8b99'}" fill-opacity=".08"/>`;
+    if (r || i % step === 0 || i === n - 1) g += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle" font-size="11" font-weight="${r ? 700 : 400}" fill="${r ? '#21102e' : '#6e5a73'}">${+d.slice(0, 2)}</text>`;
+  });
+  const p0 = ix.get(first.day), pts = [[p0 > 0 ? X(p0 - 1) : Lm, Y(first.o)]];
+  for (const r of ch) pts.push([X(ix.get(r.day)), Y(r.n)]);
+  pts.push([W - R, pts[pts.length - 1][1]]);
+  const d = rstep(pts, 8);
+  g += `<path d="${d} L${W - R} ${H - B} L${pts[0][0]} ${H - B} Z" fill="url(#ga)"/><path d="${d}" fill="none" stroke="#21102e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let prev = first.o, lastX = -1e9;
+  for (const r of ch) {
+    const x = X(ix.get(r.day)), up = r.dir === 'U', c = up ? '#d7263d' : '#0f8b99', y = Y(r.n), yo = Y(r.o), gap = Math.abs(r.o - prev) > 1e-9; prev = r.n;
+    if (gap) g += `<line x1="${x}" x2="${x}" y1="${yo}" y2="${y}" stroke="${c}" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/><circle cx="${x}" cy="${yo}" r="3.5" fill="#fffaf0" stroke="${c}" stroke-width="1.5"/>`;
+    g += `<circle cx="${x}" cy="${y}" r="6.5" fill="${c}" stroke="#fffaf0" stroke-width="2.5"/>`;
+    if (x - lastX >= 58) { lastX = x; const t = `${up ? '▲' : '▼'} ${fmt(r.n)}`, w = t.length * 7 + 14, by = up ? y - 32 : y + 12, bx = Math.min(Math.max(x - w / 2, Lm - 4), W - R - w + 8);
+      g += `<rect x="${bx}" y="${by}" width="${w}" height="20" rx="10" fill="${up ? '#b81f35' : '#0b6f7a'}"/><text x="${bx + w / 2}" y="${by + 14}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Prompt,sans-serif">${t}</text>` }
+  }
+  s.innerHTML = g;
+}
+new ResizeObserver(() => drawChart()).observe(document.body);
+
+// ---------- camera (Android Chrome: BarcodeDetector) ----------
+let stream = null, camTimer = null;
+if ('BarcodeDetector' in window && navigator.mediaDevices) $('#camBtn').hidden = false;
+$('#camBtn').addEventListener('click', async () => {
+  try {
+    const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e', 'itf'] });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const v = $('#camVideo'); v.srcObject = stream; await v.play(); $('#camDlg').showModal();
+    camTimer = setInterval(async () => {
+      try { const c = await det.detect(v); if (c.length) { closeCam(); const val = c[0].rawValue; $('#q').value = val; mode === 'scan' ? doScan(val) : $('#searchForm').requestSubmit() } } catch (e) {}
+    }, 250);
+  } catch (e) { toast('เปิดกล้องไม่ได้'); closeCam() }
+});
+function closeCam() { clearInterval(camTimer); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; if ($('#camDlg').open) $('#camDlg').close() }
+$('#camClose').addEventListener('click', closeCam);
+
+// ---------- start ----------
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - LS.get('pc-synced', 0) > 15 * 60e3) sync() });
+if (params.has('local')) showLocal();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+dbAll().then(all => { for (const o of all) DAYS.set(o.day, o); rebuild(); refocus(); sync() });
+})();

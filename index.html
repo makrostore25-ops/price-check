@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2a0f3d">
+<title>เช็คราคา</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <div class="ttl">
+      <h1 id="ttl">เช็คราคา</h1>
+      <p id="sub">กำลังเตรียมข้อมูล…</p>
+    </div>
+    <button class="ib" id="modeBtn" aria-label="สลับโหมดสแกน" title="โหมดสแกน">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12M8 6v12M12 6v12M15 6v12M20 6v12"/></svg>
+    </button>
+    <button class="ib" id="syncBtn" aria-label="ดึงไฟล์ใหม่" title="ดึงไฟล์ใหม่">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+    </button>
+  </div>
+  <form class="search" id="searchForm" autocomplete="off">
+    <svg viewBox="0 0 24 24" aria-hidden="true" class="bc"><path d="M3 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/></svg>
+    <input id="q" type="search" inputmode="search" enterkeyhint="search" placeholder="สแกน / พิมพ์ ART.NO หรือชื่อสินค้า" aria-label="สแกนหรือค้นหาสินค้า">
+    <button type="button" class="cam" id="camBtn" aria-label="เปิดกล้องสแกนบาร์โค้ด" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+  </form>
+  <p class="hint" id="scanHint" hidden>กดปุ่มสแกนสีเหลืองข้างเครื่อง หรือพิมพ์ ART.NO แล้วกด Enter</p>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<main id="listView">
+  <section class="prog" aria-label="ความคืบหน้า">
+    <div class="row"><span class="lbl">เปลี่ยนป้ายแล้ว</span><span class="big"><b id="pDone">–</b> <small>/ <span id="pAll">–</span></small></span></div>
+    <div class="bar2"><u id="pBar"></u></div>
+    <div class="stats"><span class="up" id="sUp"></span><span class="dn" id="sDn"></span><span class="ab" id="sAb"></span></div>
+  </section>
+  <div class="chips" id="chips" role="group" aria-label="ตัวกรอง"></div>
+  <div id="list" class="list"></div>
+</main>
+
+<main id="scanView" hidden>
+  <section id="result" class="result" aria-live="polite"></section>
+  <h2 class="mini">สแกนล่าสุด</h2>
+  <div id="recent" class="recent"></div>
+</main>
+
+<section id="detail" class="detail" hidden aria-label="รายละเอียดสินค้า">
+  <header class="dbar">
+    <button class="ib back" id="backBtn" aria-label="กลับ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span>รายละเอียดสินค้า</span>
+  </header>
+  <div class="dbody" id="dbody"></div>
+</section>
+
+<dialog id="camDlg" class="cam-dlg">
+  <video id="camVideo" playsinline muted></video>
+  <p>เล็งบาร์โค้ดให้อยู่ในกรอบ</p>
+  <button class="btn" id="camClose">ปิดกล้อง</button>
+</dialog>
+
+<label class="local" id="localBox" hidden>
+  <input type="file" id="localFile" accept="application/pdf,.pdf" multiple>
+  <span>ทดสอบ: เลือกไฟล์ PDF จากเครื่อง</span>
+</label>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script src="vendor/pdf.min.js"></script>
+<script src="parser.js"></script>
+<script src="tone-ctx.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
