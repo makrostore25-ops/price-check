@@ -309,12 +309,12 @@ function openDetail(art) {
     + `<section class="pcard"><span class="l">ราคาใหม่ · ${dayLbl(r.day)} ${esc(r.t.slice(0, 5))} น.</span><span class="l r">ราคาเดิม</span>`
     + `<span class="now ${r.dir}">${fmt(r.n)}</span><span class="old r">${fmt(r.o)}</span>`
     + `<span class="chg ${r.dir}">${r.dir === 'S' ? 'ราคาไม่เปลี่ยน' : `${D ? '▼ ลด' : '▲ เพิ่ม'} ${fmt(Math.abs(d))} บาท (${pct(r) > 0 ? '+' : '−'}${Math.abs(pct(r)).toFixed(1)}%)`}</span><span class="warn r">${abn(r) ? '⚠ ผิดปกติ' : ''}</span></section>`
-    + (isToday ? `<button class="btn pri${on ? ' undo' : ''}" id="dDone">${on ? '✓ เปลี่ยนป้ายแล้ว · กดเพื่อยกเลิก' : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;stroke-width:2.6"><path d="M5 12l5 5L20 7"/></svg>เปลี่ยนป้ายแล้ว'}</button>` : `<p class="meta">ไม่อยู่ในใบปรับราคาวันนี้ (ใบล่าสุดที่มี: ${dayLbl(r.day)})</p>`)
+    + (isToday ? `<button class="btn pri${on ? ' undo' : ''}" id="dDone">${on ? '✓ เปลี่ยนป้ายแล้ว · กดเพื่อยกเลิก' : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;stroke-width:2.6"><path d="M5 12l5 5L20 7"/></svg>เปลี่ยนป้ายแล้ว'}</button>` : `<p class="note">ไม่อยู่ในใบปรับราคาวันนี้ · ปรับล่าสุด ${dayLbl(r.day)}</p>`)
     + `<section class="chart"><div class="h"><b>ประวัติราคา</b><span>ปรับ ${ch.length} ครั้งใน ${DAYS.size} วันที่มีไฟล์</span></div><div class="fig" id="fig"><svg id="pc" role="img" aria-label="กราฟประวัติราคา"></svg></div></section>`
     + `<section class="hist">${ch.slice().reverse().map(x => `<div><span>${dayLbl(x.day)} <small>${esc(x.t.slice(0, 5))}</small></span><s>${fmt(x.o)}</s><b class="${x.dir === 'U' ? 'up' : 'dn'}">${x.dir === 'U' ? '▲' : '▼'} ${fmt(x.n)}</b></div>`).join('')}</section>`;
   $('#detail').hidden = false; $('#detail').scrollTop = 0;
   if (history.state !== 'detail') history.pushState('detail', '');
-  drawChart(rs);
+  drawChart(rs); requestAnimationFrame(() => drawChart());
 }
 function closeDetail() { $('#detail').hidden = true; detailArt = null; render(); refocus() }
 $('#backBtn').addEventListener('click', () => history.state === 'detail' ? history.back() : closeDetail());
@@ -367,12 +367,12 @@ function drawChart(rs) {
     const x = X(ix.get(r.day)), up = r.dir === 'U', c = up ? '#d7263d' : '#0f8b99', y = Y(r.n), yo = Y(r.o), gap = Math.abs(r.o - prev) > 1e-9; prev = r.n;
     if (gap) g += `<line x1="${x}" x2="${x}" y1="${yo}" y2="${y}" stroke="${c}" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/><circle cx="${x}" cy="${yo}" r="3.5" fill="#fffaf0" stroke="${c}" stroke-width="1.5"/>`;
     g += `<circle cx="${x}" cy="${y}" r="6.5" fill="${c}" stroke="#fffaf0" stroke-width="2.5"/>`;
-    if (x - lastX >= 58) { lastX = x; const t = `${up ? '▲' : '▼'} ${fmt(r.n)}`, w = t.length * 7 + 14, by = up ? y - 32 : y + 12, bx = Math.min(Math.max(x - w / 2, Lm - 4), W - R - w + 8);
+    if (x - lastX >= 58) { lastX = x; const t = `${up ? '▲' : '▼'} ${fmt(r.n)}`, w = t.length * 7 + 14, by = (up || y + 34 > H - B) && y - 32 > 0 ? y - 32 : y + 12, bx = Math.min(Math.max(x - w / 2, Lm - 4), W - R - w + 8);
       g += `<rect x="${bx}" y="${by}" width="${w}" height="20" rx="10" fill="${up ? '#b81f35' : '#0b6f7a'}"/><text x="${bx + w / 2}" y="${by + 14}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Prompt,sans-serif">${t}</text>` }
   }
   s.innerHTML = g;
 }
-new ResizeObserver(() => drawChart()).observe(document.body);
+const chartRO = new ResizeObserver(() => drawChart()); chartRO.observe(document.body); chartRO.observe($('#detail'));
 
 // ---------- camera (Android Chrome: BarcodeDetector) ----------
 let stream = null, camTimer = null;

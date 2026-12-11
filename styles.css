@@ -86,22 +86,24 @@ main{padding:0 14px 28px}
 
 /* detail */
 .detail{position:fixed;inset:0;z-index:10;background:var(--bg);overflow:auto;overscroll-behavior:contain}
-.dbar{position:sticky;top:0;background:var(--plum);color:#f7ecd6;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;display:flex;align-items:center;gap:8px;font:600 18px Prompt,sans-serif;z-index:1}
+.dbar{position:sticky;top:0;background:var(--plum);color:#f7ecd6;padding:calc(4px + env(safe-area-inset-top)) 8px 4px;display:flex;align-items:center;gap:8px;font:600 18px Prompt,sans-serif;z-index:1}
 .back{border:0;background:none}
-.dbody{padding:14px 16px 32px;display:flex;flex-direction:column;gap:12px;max-width:640px;margin:0 auto}
-.dbody h2{margin:0;font:700 24px/1.25 Prompt,"Noto Sans Thai",sans-serif}
-.dbody .meta{font-size:14px;color:var(--mute);margin-top:2px}
-.pcard{background:var(--plum);color:#f7ecd6;border-radius:18px;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:end}
-.pcard .l{font-size:14px;color:#d9c7de}.pcard .r{text-align:right}
-.pcard .now{font:700 48px/1 Prompt,sans-serif}
-.pcard .old{font:500 22px Prompt,sans-serif;color:#cdb9d3;text-decoration:line-through}
-.pcard .chg{font-size:15px;font-weight:600}
+.dbody{padding:10px 14px 24px;display:flex;flex-direction:column;gap:8px;max-width:640px;margin:0 auto;min-height:calc(100dvh - 52px)}
+.dbody h2{margin:0;font:700 19px/1.3 Prompt,"Noto Sans Thai",sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dbody .meta{font-size:13px;color:var(--mute);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dbody .note{margin:0;font-size:13px;color:var(--mute);text-align:center}
+.pcard{background:var(--plum);color:#f7ecd6;border-radius:16px;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:end}
+.pcard .l{font-size:13px;color:#d9c7de}.pcard .r{text-align:right}
+.pcard .now{font:700 40px/1 Prompt,sans-serif}
+.pcard .old{font:500 19px Prompt,sans-serif;color:#cdb9d3;text-decoration:line-through}
+.pcard .chg{font-size:14px;font-weight:600}
+.dbody .btn.pri{min-height:52px;font-size:18px}
 .pcard .U{color:#ff8a9b}.pcard .D{color:#5fe3e8}
 .pcard .warn{font-size:13px;color:var(--brass);font-weight:600}
-.chart{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 6px}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 10px 4px;flex:1 0 auto;display:flex;flex-direction:column}
 .chart .h{display:flex;justify-content:space-between;align-items:baseline}
 .chart .h b{font:600 16px Prompt,sans-serif}.chart .h span{font-size:13px;color:var(--mute)}
-.fig{position:relative;height:210px}.fig svg{position:absolute;inset:0;width:100%;height:100%;stroke:none;fill:initial;overflow:visible}
+.fig{position:relative;flex:1;min-height:170px;max-height:300px}.fig svg{position:absolute;inset:0;width:100%;height:100%;stroke:none;fill:initial;overflow:visible}
 .hist{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .hist div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:15px;font-variant-numeric:tabular-nums}
 .hist div:last-child{border-bottom:0}
