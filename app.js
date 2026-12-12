@@ -523,8 +523,8 @@ function drawChart(rs) {
   const s = $('#pc'); if (!s || !rs) return;
   const W = s.clientWidth, H = s.clientHeight; if (!W || !H) return;
   const days = [...DAYS.keys()].sort((a, b) => dnum(a).localeCompare(dnum(b))), n = days.length, ix = new Map(days.map((d, i) => [d, i]));
-  const Lm = 36, R = 16, T = 30, B = 28;
   const ch = rs.filter(r => r.dir !== 'S'), first = ch[0] || rs[0];
+  const Lm = 36, R = 16, T = 40, B = 28 + (ch.some(r => r.dir === 'D') ? 30 : 0), DB = 28;
   const vals = rs.flatMap(r => [r.o, r.n]); let lo = Math.min(...vals), hi = Math.max(...vals);
   const pad = Math.max((hi - lo) * .22, hi * .05, 1); lo = Math.max(0, lo - pad); hi += pad;
   const X = i => n < 2 ? (Lm + W - R) / 2 : Lm + (W - Lm - R) * i / (n - 1), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
@@ -534,7 +534,7 @@ function drawChart(rs) {
   const step = Math.max(1, Math.ceil(n / (W < 360 ? 6 : 11)));
   days.forEach((d, i) => {
     const r = ch.find(x => x.day === d);
-    if (r) g += `<rect x="${X(i) - 10}" y="${T - 14}" width="20" height="${H - T - B + 14}" rx="10" fill="${r.dir === 'U' ? '#d7263d' : '#0f8b99'}" fill-opacity=".08"/>`;
+    if (r) g += `<rect x="${X(i) - 10}" y="${T - 14}" width="20" height="${H - T - DB + 14}" rx="10" fill="${r.dir === 'U' ? '#d7263d' : '#0f8b99'}" fill-opacity=".08"/>`;
     if (r || i % step === 0 || i === n - 1) g += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle" font-size="11" font-weight="${r ? 700 : 400}" fill="${r ? '#21102e' : '#6e5a73'}">${+d.slice(0, 2)}</text>`;
   });
   const p0 = ix.get(first.day), pts = [[p0 > 0 ? X(p0 - 1) : Lm, Y(first.o)]];
@@ -542,14 +542,20 @@ function drawChart(rs) {
   pts.push([W - R, pts[pts.length - 1][1]]);
   const d = rstep(pts, 8);
   g += `<path d="${d} L${W - R} ${H - B} L${pts[0][0]} ${H - B} Z" fill="url(#ga)"/><path d="${d}" fill="none" stroke="#21102e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
-  let prev = first.o, lastX = -1e9;
+  // ป้ายราคา: ขึ้น = เหนือจุด, ลง = ใต้จุด; วัดความกว้างจริงของตัวหนังสือ แล้วข้ามป้ายที่จะทับกัน
+  const mc = drawChart.c || (drawChart.c = document.createElement('canvas').getContext('2d')); mc.font = '700 12px Prompt,sans-serif';
+  const lane = { U: [], D: [] }, free = (L, a, b) => L.every(([p, q]) => b + 4 <= p || a >= q + 4);
+  let prev = first.o; const labels = [];
   for (const r of ch) {
     const x = X(ix.get(r.day)), up = r.dir === 'U', c = up ? '#d7263d' : '#0f8b99', y = Y(r.n), yo = Y(r.o), gap = Math.abs(r.o - prev) > 1e-9; prev = r.n;
     if (gap) g += `<line x1="${x}" x2="${x}" y1="${yo}" y2="${y}" stroke="${c}" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/><circle cx="${x}" cy="${yo}" r="3.5" fill="#fffaf0" stroke="${c}" stroke-width="1.5"/>`;
     g += `<circle cx="${x}" cy="${y}" r="6.5" fill="${c}" stroke="#fffaf0" stroke-width="2.5"/>`;
-    if (x - lastX >= 58) { lastX = x; const t = `${up ? '▲' : '▼'} ${fmt(r.n)}`, w = t.length * 7 + 14, by = (up || y + 34 > H - B) && y - 32 > 0 ? y - 32 : y + 12, bx = Math.min(Math.max(x - w / 2, Lm - 4), W - R - w + 8);
-      g += `<rect x="${bx}" y="${by}" width="${w}" height="20" rx="10" fill="${up ? '#b81f35' : '#0b6f7a'}"/><text x="${bx + w / 2}" y="${by + 14}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Prompt,sans-serif">${t}</text>` }
+    const t = `${up ? '▲' : '▼'} ${fmt(r.n)}`, w = Math.ceil(mc.measureText(t).width) + 18;
+    const bx = Math.min(Math.max(x - w / 2, 2), W - w - 2), L = lane[r.dir];
+    if (!free(L, bx, bx + w)) continue;
+    L.push([bx, bx + w]); labels.push(`<rect x="${bx}" y="${up ? y - 32 : y + 12}" width="${w}" height="20" rx="10" fill="${up ? '#b81f35' : '#0b6f7a'}"/><text x="${bx + w / 2}" y="${(up ? y - 32 : y + 12) + 14}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Prompt,sans-serif">${t}</text>`);
   }
+  g += labels.join('');
   s.innerHTML = g;
 }
 const chartRO = new ResizeObserver(() => drawChart()); chartRO.observe(document.body); chartRO.observe($('#detail'));
