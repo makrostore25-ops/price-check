@@ -19,6 +19,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .search .bc{stroke:var(--mute);flex:none}
 .search input{flex:1;border:0;background:transparent;font-size:17px;outline:none;height:100%}
 .search input::-webkit-search-cancel-button{-webkit-appearance:none}
+.kb{width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);display:grid;place-items:center;cursor:pointer;flex:none}
+.kb[aria-pressed=true]{background:var(--brass);border-color:var(--brass)}
+.dscan .kb{width:34px;height:34px;border-radius:8px;margin-right:-6px}
+.dscan .kb svg{stroke:var(--ink)}
 .cam{width:42px;height:42px;border-radius:10px;border:0;background:var(--plum);color:var(--brass);display:grid;place-items:center;cursor:pointer}
 .scan .search{border-color:var(--brass)}
 .scan .search input{font-size:20px;font-weight:600}

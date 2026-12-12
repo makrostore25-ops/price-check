@@ -239,8 +239,7 @@ function render() {
   $('#modeBtn').classList.toggle('on', mode === 'scan');
   $('#modeBtn').setAttribute('aria-label', mode === 'scan' ? 'กลับไปโหมดรายการ' : 'เปิดโหมดสแกน');
   $('#listView').hidden = mode === 'scan'; $('#scanView').hidden = mode !== 'scan'; $('#scanHint').hidden = mode !== 'scan';
-  $('#q').setAttribute('inputmode', mode === 'scan' ? 'none' : 'search');
-  $('#q').placeholder = mode === 'scan' ? 'สแกน หรือพิมพ์ ART.NO' : 'สแกน / พิมพ์ ART.NO หรือชื่อสินค้า';
+  $('#q').placeholder = mode === 'scan' ? 'สแกน หรือพิมพ์ ART.NO' : 'สแกน หรือค้นหาสินค้า';
   mode === 'scan' ? renderScan() : renderList();
 }
 function renderList() {
@@ -335,7 +334,7 @@ function doScan(code) {
   if (navigator.vibrate) navigator.vibrate(!res.art ? 300 : res.r && res.r.dir !== 'S' && !checked.has(key(res.r)) ? [60, 40, 60] : 40);
   renderScan(); refocus();
 }
-function refocus() { if (mode === 'scan' && $('#detail').hidden) { const q = $('#q'); q.value = ''; q.setAttribute('inputmode', 'none'); setTimeout(() => q.focus({ preventScroll: true }), 30) } }
+function refocus() { if (!$('#detail').hidden) return; const q = $('#q'); if (mode === 'scan') q.value = ''; kbOff(q); setTimeout(() => q.focus({ preventScroll: true }), 30) }
 $('#scanView').addEventListener('click', e => {
   if (e.target.closest('#doneBtn') && current && current.r) {
     const k = key(current.r); checked.has(k) ? checked.delete(k) : checked.add(k); saveChecked();
@@ -345,7 +344,20 @@ $('#scanView').addEventListener('click', e => {
   if (e.target.closest('#skipBtn')) { current = null; renderScan(); refocus(); return }
   const rc = e.target.closest('.rec'); if (rc) openDetail(+rc.dataset.a);
 });
-$('#q').addEventListener('pointerdown', () => { if (mode === 'scan') $('#q').setAttribute('inputmode', 'numeric') });
+
+// ---------- แป้นพิมพ์: ช่องสแกนไม่เปิดแป้นพิมพ์เอง ต้องกดปุ่มแป้นพิมพ์ ----------
+const kbBtnOf = q => q.id === 'dq' ? $('#dkbBtn') : $('#kbBtn');
+function kbOff(q) { q.setAttribute('inputmode', 'none'); kbBtnOf(q).setAttribute('aria-pressed', 'false') }
+function kbToggle(q) {
+  if (q.getAttribute('inputmode') !== 'none') { kbOff(q); q.blur(); setTimeout(() => q.focus({ preventScroll: true }), 30); return }
+  q.setAttribute('inputmode', q.id === 'q' && mode === 'list' ? 'text' : 'numeric'); kbBtnOf(q).setAttribute('aria-pressed', 'true');
+  q.blur(); setTimeout(() => q.focus(), 30);
+}
+$('#kbBtn').addEventListener('click', () => kbToggle($('#q')));
+$('#dkbBtn').addEventListener('click', () => kbToggle($('#dq')));
+['#q', '#dq'].forEach(id => $(id).addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $(id)) kbOff($(id)) }, 50)));
+// แตะที่ว่างบนจอ = กลับมาพร้อมสแกน (เหมือนแอปขอป้ายราคา)
+document.addEventListener('click', e => { if (!e.target.closest('input,button,a,label,select,textarea,dialog')) { $('#detail').hidden ? refocus() : focusDetail() } });
 
 // ---------- search / scanner input ----------
 $('#searchForm').addEventListener('submit', e => {
@@ -381,7 +393,7 @@ function openDetail(art, note) {
   drawChart(rs); requestAnimationFrame(() => drawChart());
   focusDetail();
 }
-function focusDetail() { const q = $('#dq'); q.value = ''; q.setAttribute('inputmode', 'none'); setTimeout(() => { if (!$('#detail').hidden) q.focus({ preventScroll: true }) }, 30) }
+function focusDetail() { const q = $('#dq'); q.value = ''; kbOff(q); setTimeout(() => { if (!$('#detail').hidden) q.focus({ preventScroll: true }) }, 30) }
 function closeDetail() { $('#detail').hidden = true; detailArt = null; render(); refocus() }
 $('#backBtn').addEventListener('click', () => history.state === 'detail' ? history.back() : closeDetail());
 window.addEventListener('popstate', () => { if (!$('#detail').hidden) closeDetail() });
@@ -400,8 +412,6 @@ $('#dScanForm').addEventListener('submit', e => {
   openDetail(res.art, need ? { text: 'ต้องเปลี่ยนป้าย' + (res.code ? ' · สแกน ' + res.code : '') } : res.r && res.r.dir !== 'S' ? { text: '✓ เปลี่ยนป้ายแล้ว' } : null);
   $('#detail').scrollTop = 0;
 });
-$('#dq').addEventListener('pointerdown', () => $('#dq').setAttribute('inputmode', 'numeric'));
-$('#detail').addEventListener('click', e => { if (!e.target.closest('button,input,a')) focusDetail() });
 $('#dbody').addEventListener('click', e => {
   if (!e.target.closest('#dDone')) return;
   const r = latest.rows.find(x => x.art === detailArt && x.dir !== 'S'); if (!r) return;

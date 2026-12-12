@@ -29,12 +29,13 @@
   </div>
   <form class="search" id="searchForm" autocomplete="off">
     <svg viewBox="0 0 24 24" aria-hidden="true" class="bc"><path d="M3 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/></svg>
-    <input id="q" type="search" inputmode="search" enterkeyhint="search" placeholder="สแกน / พิมพ์ ART.NO หรือชื่อสินค้า" aria-label="สแกนหรือค้นหาสินค้า">
+    <input id="q" type="search" inputmode="none" enterkeyhint="search" placeholder="สแกน หรือค้นหาสินค้า" aria-label="สแกนหรือค้นหาสินค้า">
+    <button type="button" class="kb" id="kbBtn" aria-label="เปิดแป้นพิมพ์" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 15h6"/></svg></button>
     <button type="button" class="cam" id="camBtn" aria-label="เปิดกล้องสแกนบาร์โค้ด" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/></svg>
     </button>
   </form>
-  <p class="hint" id="scanHint" hidden>กดปุ่มสแกนสีเหลืองข้างเครื่อง หรือพิมพ์ ART.NO แล้วกด Enter</p>
+  <p class="hint" id="scanHint" hidden>กดปุ่มสแกนสีเหลืองข้างเครื่อง หรือกดปุ่มแป้นพิมพ์เพื่อพิมพ์ ART.NO</p>
 </header>
 
 <div id="banner" class="banner" hidden></div>
@@ -61,6 +62,7 @@
     <form class="dscan" id="dScanForm" autocomplete="off">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/></svg>
       <input id="dq" type="search" inputmode="none" enterkeyhint="search" placeholder="สแกนสินค้าถัดไป" aria-label="สแกนสินค้าถัดไป">
+      <button type="button" class="kb" id="dkbBtn" aria-label="เปิดแป้นพิมพ์" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 15h6"/></svg></button>
     </form>
   </header>
   <div class="dbody" id="dbody"></div>
