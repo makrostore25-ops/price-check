@@ -246,6 +246,12 @@ async function pullShared() {
       v[0] ? who.set(k, v[1]) : who.delete(k);
       if (v[0] && !checked.has(k)) { checked.add(k); ch = true } else if (!v[0] && checked.has(k)) { checked.delete(k); ch = true }
     }
+    // ชีตคือข้อมูลจริง: ติ๊กที่อยู่ในเครื่องแต่ไม่มีในชีต (เช่น ลบแถวในชีตทิ้ง) ให้เอาออก ยกเว้นที่ยังส่งไม่ถึงชีต
+    const pre = latest.day + '|', items = j.items || {};
+    for (const k of [...checked]) {
+      if (!k.startsWith(pre) || k in items || pend.has(k) || Date.now() - (justSent.get(k) || 0) < 45e3) continue;
+      checked.delete(k); who.delete(k); ch = true;
+    }
     if (ch) { saveChecked(); if ($('#detail').hidden) render(); else if (detailArt) openDetail(detailArt) }
   } catch (e) {}
 }
