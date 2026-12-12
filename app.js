@@ -85,7 +85,7 @@ async function listFiles() {
   // 1) ถาม GitHub ว่ามีไฟล์อะไรในโฟลเดอร์ pdf (ได้ชื่อไฟล์และ sha ที่เปลี่ยนเมื่อไฟล์ถูกแก้)
   if (gh) try {
     const res = await fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/${folder}?ref=${encodeURIComponent(CFG.BRANCH || 'main')}`, { cache: 'no-cache' });
-    if (res.ok) return (await res.json()).filter(f => f.type === 'file' && /\.pdf$/i.test(f.name)).map(f => ({ name: f.name, id: f.sha, url: folder + '/' + encodeURIComponent(f.name) }));
+    if (res.ok) return (await res.json()).filter(f => f.type === 'file' && /\.pdf$/i.test(f.name)).map(f => ({ name: f.name, id: f.sha, size: f.size, url: folder + '/' + encodeURIComponent(f.name) + '?v=' + f.sha.slice(0, 12) }));
   } catch (e) {}
   // 2) สำรอง (เช่น GitHub จำกัดจำนวนครั้ง): ลองหาไฟล์ตามชื่อมาตรฐานย้อนหลังทีละวัน
   const out = [], now = new Date();
@@ -98,6 +98,7 @@ async function listFiles() {
   if (!out.length && !navigator.onLine) throw new Error('offline');
   return out;
 }
+const PV = 2; // เวอร์ชันการอ่าน: เปลี่ยนเลขนี้เมื่อต้องการให้ทุกเครื่องอ่านไฟล์ใหม่ทั้งหมด
 let syncing = false;
 async function sync(manual) {
   if (syncing) return;
@@ -107,16 +108,19 @@ async function sync(manual) {
     const files = (await listFiles()).map(f => ({ ...f, day: nameDay(f.name) })).filter(f => f.day);
     const per = new Map(); for (const f of files) per.set(f.day, f);
     const want = [...per.values()].sort((a, b) => dnum(b.day).localeCompare(dnum(a.day))).slice(0, CFG.KEEP_DAYS);
-    const todo = want.filter(f => { const o = DAYS.get(f.day); return !o || o.fileId !== f.id });
+    const todo = want.filter(f => { const o = DAYS.get(f.day); return !o || o.fileId !== f.id || o.pv !== PV });
     let fail = 0;
     for (let i = 0; i < todo.length; i++) {
       const f = todo[i];
       banner(`กำลังอ่าน ${f.name} (${i + 1}/${todo.length})`, 0);
-      const res = await fetch(f.url, { cache: 'no-cache' });
+      const res = await fetch(f.url, { cache: 'no-store' });
       if (!res.ok) { fail++; continue } // เพิ่งอัป เว็บยังไม่อัปเดต: รอบหน้าค่อยอ่าน
-      const p = await parsePdf(await res.arrayBuffer(), f.name, (a, b) => banner(`กำลังอ่าน ${f.name} (${i + 1}/${todo.length})`, a / b));
-      const o = { day: p.day, store: p.store, summary: p.summary, rows: p.rows, ok: verify(p), fileId: f.id, name: f.name };
-      DAYS.set(o.day, o); dbPut(o);
+      const buf = await res.arrayBuffer(), got = buf.byteLength; // วัดก่อน: pdf.js ส่ง buffer ไป worker แล้ว byteLength จะเป็น 0
+      const p = await parsePdf(buf, f.name, (a, b) => banner(`กำลังอ่าน ${f.name} (${i + 1}/${todo.length})`, a / b));
+      // ได้ไฟล์ไม่ตรงกับที่ GitHub บอก (เว็บยังส่งฉบับเก่า) → ยังไม่จำ sha รอบหน้าจะอ่านใหม่
+      const stale = !!f.size && got !== f.size;
+      const o = { day: p.day, store: p.store, summary: p.summary, rows: p.rows, ok: verify(p), fileId: stale ? 'stale' : f.id, name: f.name, pv: PV };
+      DAYS.set(o.day, o); dbPut(o); if (stale) fail++;
     }
     if (want.length) { const keep = new Set(want.map(f => f.day)); for (const d of [...DAYS.keys()]) if (!keep.has(d)) { DAYS.delete(d); dbDel(d) } }
     LS.set('pc-synced', Date.now());
@@ -230,8 +234,9 @@ let mode = params.get('mode') || LS.get('pc-mode', 'list');
 function rowsToday() { return latest ? latest.rows.filter(r => r.dir !== 'S') : [] }
 function filtered() {
   const q = st.q.trim().toLowerCase();
-  return rowsToday().filter(r => (!st.pending || !checked.has(key(r))) && (!st.abn || abn(r)) && (!st.div || r.div === st.div)
-    && (!q || String(r.art).includes(q) || r.desc.toLowerCase().includes(q)));
+  // ตอนค้นหา: หาจากทุกรายการของวันนั้น ไม่สนปุ่มกรอง (จะได้ไม่หาไม่เจอเพราะกรองแผนกค้างไว้)
+  if (q) return rowsToday().filter(r => String(r.art).includes(q) || r.desc.toLowerCase().includes(q));
+  return rowsToday().filter(r => (!st.pending || !checked.has(key(r))) && (!st.abn || abn(r)) && (!st.div || r.div === st.div));
 }
 function render() {
   subLine(); renderBannerWarn();
@@ -333,6 +338,7 @@ function doScan(code) {
   }
   if (navigator.vibrate) navigator.vibrate(!res.art ? 300 : res.r && res.r.dir !== 'S' && !checked.has(key(res.r)) ? [60, 40, 60] : 40);
   renderScan(); refocus();
+  if (res.art && !res.r) maybeNewer(res.art);
 }
 function refocus() { if (!$('#detail').hidden) return; const q = $('#q'); if (mode === 'scan') q.value = ''; kbOff(q); setTimeout(() => q.focus({ preventScroll: true }), 30) }
 $('#scanView').addEventListener('click', e => {
@@ -345,6 +351,11 @@ $('#scanView').addEventListener('click', e => {
   const rc = e.target.closest('.rec'); if (rc) openDetail(+rc.dataset.a);
 });
 
+// หาไม่เจอ: อาจมีไฟล์ใหม่กว่าที่อยู่ในเครื่อง → เช็คไฟล์ใหม่ให้เลย
+function maybeNewer(art) {
+  const since = Date.now() - LS.get('pc-synced', 0);
+  if (configured && since > 60e3 && !syncing) { toast(`ไม่พบ ${art} ในใบวันที่ ${latest ? dayLbl(latest.day) : '-'} · กำลังเช็คไฟล์ใหม่…`); sync(true) }
+}
 // ---------- แป้นพิมพ์: ช่องสแกนไม่เปิดแป้นพิมพ์เอง ต้องกดปุ่มแป้นพิมพ์ ----------
 const kbBtnOf = q => q.id === 'dq' ? $('#dkbBtn') : $('#kbBtn');
 function kbOff(q) { q.setAttribute('inputmode', 'none'); kbBtnOf(q).setAttribute('aria-pressed', 'false') }
@@ -365,7 +376,7 @@ $('#searchForm').addEventListener('submit', e => {
   const v = $('#q').value.trim(); if (!v) return;
   if (mode === 'scan') { doScan(v); return }
   const res = /^\d{4,}$/.test(v) ? lookup(v) : null;
-  if (res && res.art && !byArt.has(res.art)) { toast(`ART.NO ${res.art} ไม่มีการปรับราคา`); $('#q').select(); return }
+  if (res && res.art && !byArt.has(res.art)) { toast(`ART.NO ${res.art} ไม่มีการปรับราคา`); maybeNewer(res.art); return }
   if (res && byArt.has(res.art)) { openDetail(res.art); $('#q').value = ''; st.q = ''; renderList(); }
 });
 let qt; $('#q').addEventListener('input', e => { if (mode === 'scan') return; clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; st.lim = 120; renderList() }, 150) });
@@ -406,7 +417,7 @@ $('#dScanForm').addEventListener('submit', e => {
   if (!res || !res.art) { if (navigator.vibrate) navigator.vibrate(300); plain('ไม่รู้จักบาร์โค้ดนี้', v.replace(/\D/g, ''), prodInfo.count ? 'ไม่พบในฐานข้อมูลสินค้า ลองพิมพ์ ART.NO แทน' : 'ยังโหลดฐานข้อมูลสินค้าไม่ได้ ลองพิมพ์ ART.NO แทน'); return }
   const m = master.get(res.art), name = res.r ? res.r.desc : m ? m.d : 'ART.NO ' + res.art;
   recent = [{ art: res.art, name }].concat(recent.filter(x => x.art !== res.art)).slice(0, 8); LS.set('pc-recent', recent);
-  if (!byArt.has(res.art)) { if (navigator.vibrate) navigator.vibrate(40); plain('ไม่มีการปรับราคา · ไม่ต้องเปลี่ยนป้าย', name, `ART.NO ${res.art}${res.code ? ' · สแกน ' + res.code : ''}`); return }
+  if (!byArt.has(res.art)) { if (navigator.vibrate) navigator.vibrate(40); plain('ไม่มีการปรับราคา · ไม่ต้องเปลี่ยนป้าย', name, `ART.NO ${res.art}${res.code ? ' · สแกน ' + res.code : ''}`); maybeNewer(res.art); return }
   const need = res.r && res.r.dir !== 'S' && !checked.has(key(res.r));
   if (navigator.vibrate) navigator.vibrate(need ? [60, 40, 60] : 40);
   openDetail(res.art, need ? { text: 'ต้องเปลี่ยนป้าย' + (res.code ? ' · สแกน ' + res.code : '') } : res.r && res.r.dir !== 'S' ? { text: '✓ เปลี่ยนป้ายแล้ว' } : null);
@@ -484,7 +495,8 @@ function closeCam() { clearInterval(camTimer); if (stream) stream.getTracks().fo
 $('#camClose').addEventListener('click', closeCam);
 
 // ---------- start ----------
-document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - LS.get('pc-synced', 0) > 15 * 60e3) sync() });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - LS.get('pc-synced', 0) > 2 * 60e3) sync() });
+setInterval(() => { if (!document.hidden) sync() }, 10 * 60e3); // เปิดแอปค้างไว้ก็ได้ไฟล์ใหม่
 if (params.has('local')) showLocal();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 loadProducts();
