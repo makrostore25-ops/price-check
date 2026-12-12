@@ -14,6 +14,10 @@ window.APP_CONFIG = {
   PRODUCTS_SHEET_URL: 'https://script.google.com/macros/s/AKfycbwx5SoUdGXEgUiC_VrU72k5d4XDt7ARs3YkM5Pgv0o98NXclWPTH_N8EyjB95gHI_xV5A/exec',
   PRODUCTS_JSON_URL: '../price-tag/products.json',
 
+  // ลิงก์ Apps Script ของชีตเก็บการติ๊ก (ดู apps-script/Code.gs) — ว่างไว้ = เก็บแค่ในเครื่อง
+  // ใส่แล้ว: ทุกเครื่องเห็นการติ๊กของกัน และหน้าผู้จัดการ (manager.html) แสดงความคืบหน้าสด
+  CHECK_SHEET_URL: 'https://script.google.com/macros/s/AKfycbybGlIvVPr8A-8O4eFzBKrFoT2ZrrgpWSNUzh7l5h6YjSAnVFCAzRbmZV_BZHCRLcI/exec',
+
   // เก็บข้อมูลย้อนหลังกี่ไฟล์ล่าสุด (ใช้กับกราฟประวัติราคา)
   KEEP_DAYS: 14,
 

@@ -208,6 +208,58 @@ function resolveArt(code) {
   return { art, code: c, via: c.length > 7 ? c : '' };
 }
 
+// ---------- ติ๊กร่วมกันทุกเครื่อง + ส่งให้หน้าผู้จัดการ (Google Sheet) ----------
+const SHARE = !!CFG.CHECK_SHEET_URL;
+let staff = LS.get('pc-name', ''), outbox = LS.get('pc-outbox', []), flushing = false;
+const justSent = new Map(); // key -> เวลาที่ส่ง (กันข้อมูลชีตที่ยังไม่อัปเดตมาทับ)
+const who = new Map(); // key -> ชื่อคนที่ติ๊ก
+const dev = LS.get('pc-dev', '') || (() => { const d = Math.random().toString(36).slice(2, 8); LS.set('pc-dev', d); return d })();
+function setCheck(k, on) {
+  on ? checked.add(k) : checked.delete(k); saveChecked();
+  if (!SHARE) return;
+  const [day, art, t] = k.split('|'), d = DAYS.get(day), r = d && d.rows.find(x => x.art === +art && x.t === t);
+  outbox = outbox.filter(x => x.k !== k).concat([{ k, day, art: +art, t, on: on ? 1 : 0, name: staff || 'ไม่ระบุชื่อ', dev, div: r ? r.div : '', desc: r ? r.desc : '', o: r ? r.o : '', n: r ? r.n : '' }]);
+  LS.set('pc-outbox', outbox); on ? who.set(k, staff) : who.delete(k); flush();
+}
+async function flush() {
+  if (!SHARE || flushing || !outbox.length || !navigator.onLine) return;
+  flushing = true; const batch = outbox.slice(0, 200);
+  try {
+    const res = await fetch(CFG.CHECK_SHEET_URL, { method: 'POST', body: JSON.stringify({ events: batch }) });
+    const j = await res.json();
+    if (j.ok) { outbox = outbox.filter(x => !batch.includes(x)); LS.set('pc-outbox', outbox); const t = Date.now(); batch.forEach(x => justSent.set(x.k, t)) }
+  } catch (e) {} finally { flushing = false }
+  if (outbox.length) setTimeout(flush, 8000);
+}
+async function pullShared() {
+  if (!SHARE || !latest) return;
+  try {
+    const res = await fetch(`${CFG.CHECK_SHEET_URL}?action=state&day=${encodeURIComponent(latest.day)}`, { cache: 'no-store' });
+    const j = await res.json(); if (!j.ok) return;
+    const pend = new Set(outbox.map(x => x.k)); let ch = false;
+    for (const [k, v] of Object.entries(j.items || {})) {
+      if (pend.has(k) || Date.now() - (justSent.get(k) || 0) < 45e3) continue;
+      v[0] ? who.set(k, v[1]) : who.delete(k);
+      if (v[0] && !checked.has(k)) { checked.add(k); ch = true } else if (!v[0] && checked.has(k)) { checked.delete(k); ch = true }
+    }
+    if (ch) { saveChecked(); if ($('#detail').hidden) render(); else if (detailArt) openDetail(detailArt) }
+  } catch (e) {}
+}
+function askName() {
+  if (!SHARE) return;
+  const d = $('#nameDlg'); $('#nameIn').value = staff; d.showModal(); setTimeout(() => $('#nameIn').focus(), 50);
+}
+$('#nameForm').addEventListener('submit', e => {
+  e.preventDefault(); const v = $('#nameIn').value.trim(); if (!v) return;
+  staff = v; LS.set('pc-name', v); $('#nameDlg').close(); subLine(); refocus();
+});
+$('#ttl').addEventListener('click', askName);
+if (SHARE) {
+  setInterval(() => { if (!document.hidden) { flush(); pullShared() } }, 20e3);
+  window.addEventListener('online', flush);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { flush(); pullShared() } });
+}
+
 // ---------- UI helpers ----------
 let bannerTxt = null;
 function banner(text, frac, err) {
@@ -225,7 +277,7 @@ const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('
 function subLine() {
   if (!latest) { $('#sub').textContent = configured ? 'ยังไม่มีข้อมูล — อัป PDF ลงโฟลเดอร์ pdf ใน GitHub' : 'โหมดทดสอบ'; return }
   const t = LS.get('pc-synced', 0), tt = t ? new Date(t).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น. · ' : '';
-  $('#sub').textContent = `อัปเดต ${tt}ใบวันที่ ${dayLbl(latest.day)} ${latest.day.slice(6)}`;
+  $('#sub').textContent = `อัปเดต ${tt}ใบวันที่ ${dayLbl(latest.day)} ${latest.day.slice(6)}${SHARE ? ' · ' + (staff || 'ไม่ระบุชื่อ') : ''}`;
 }
 
 // ---------- list mode ----------
@@ -285,7 +337,7 @@ $('#chips').addEventListener('click', e => {
 });
 $('#list').addEventListener('change', e => {
   const c = e.target.closest('input[data-k]'); if (!c) return;
-  c.checked ? checked.add(c.dataset.k) : checked.delete(c.dataset.k); saveChecked();
+  setCheck(c.dataset.k, c.checked);
   c.closest('.item').classList.toggle('done', c.checked);
   const all = rowsToday(), done = all.filter(r => checked.has(key(r))).length;
   $('#pDone').textContent = done.toLocaleString(); $('#pBar').style.width = (all.length ? done / all.length * 100 : 0) + '%';
@@ -343,7 +395,7 @@ function doScan(code) {
 function refocus() { if (!$('#detail').hidden) return; const q = $('#q'); if (mode === 'scan') q.value = ''; kbOff(q); setTimeout(() => q.focus({ preventScroll: true }), 30) }
 $('#scanView').addEventListener('click', e => {
   if (e.target.closest('#doneBtn') && current && current.r) {
-    const k = key(current.r); checked.has(k) ? checked.delete(k) : checked.add(k); saveChecked();
+    const k = key(current.r); setCheck(k, !checked.has(k));
     if (checked.has(k)) { toast('บันทึกแล้ว · สแกนตัวถัดไปได้เลย'); current = null }
     renderScan(); refocus(); return;
   }
@@ -396,7 +448,7 @@ function openDetail(art, note) {
     + `<section class="pcard"><span class="l">ราคาใหม่ · ${dayLbl(r.day)} ${esc(r.t.slice(0, 5))} น.</span><span class="l r">ราคาเดิม</span>`
     + `<span class="now ${r.dir}">${fmt(r.n)}</span><span class="old r">${fmt(r.o)}</span>`
     + `<span class="chg ${r.dir}">${r.dir === 'S' ? 'ราคาไม่เปลี่ยน' : `${D ? '▼ ลด' : '▲ เพิ่ม'} ${fmt(Math.abs(d))} บาท (${pct(r) > 0 ? '+' : '−'}${Math.abs(pct(r)).toFixed(1)}%)`}</span><span class="warn r">${abn(r) ? '⚠ ผิดปกติ' : ''}</span></section>`
-    + (isToday ? `<button class="btn pri${on ? ' undo' : ''}" id="dDone">${on ? '✓ เปลี่ยนป้ายแล้ว · กดเพื่อยกเลิก' : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;stroke-width:2.6"><path d="M5 12l5 5L20 7"/></svg>เปลี่ยนป้ายแล้ว'}</button>` : `<p class="note">ไม่อยู่ในใบปรับราคาวันนี้ · ปรับล่าสุด ${dayLbl(r.day)}</p>`)
+    + (isToday ? `<button class="btn pri${on ? ' undo' : ''}" id="dDone">${on ? '✓ เปลี่ยนป้ายแล้ว' + (who.get(key(r)) ? ' โดย ' + esc(who.get(key(r))) : '') + ' · กดเพื่อยกเลิก' : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;stroke-width:2.6"><path d="M5 12l5 5L20 7"/></svg>เปลี่ยนป้ายแล้ว'}</button>` : `<p class="note">ไม่อยู่ในใบปรับราคาวันนี้ · ปรับล่าสุด ${dayLbl(r.day)}</p>`)
     + `<section class="chart"><div class="h"><b>ประวัติราคา</b><span>ปรับ ${ch.length} ครั้งใน ${DAYS.size} วันที่มีไฟล์</span></div><div class="fig" id="fig"><svg id="pc" role="img" aria-label="กราฟประวัติราคา"></svg></div></section>`
     + `<section class="hist">${ch.slice().reverse().map(x => `<div><span>${dayLbl(x.day)} <small>${esc(x.t.slice(0, 5))}</small></span><s>${fmt(x.o)}</s><b class="${x.dir === 'U' ? 'up' : 'dn'}">${x.dir === 'U' ? '▲' : '▼'} ${fmt(x.n)}</b></div>`).join('')}</section>`;
   $('#detail').hidden = false; $('#detail').scrollTop = 0;
@@ -426,7 +478,7 @@ $('#dScanForm').addEventListener('submit', e => {
 $('#dbody').addEventListener('click', e => {
   if (!e.target.closest('#dDone')) return;
   const r = latest.rows.find(x => x.art === detailArt && x.dir !== 'S'); if (!r) return;
-  const k = key(r); checked.has(k) ? checked.delete(k) : checked.add(k); saveChecked();
+  const k = key(r); setCheck(k, !checked.has(k));
   openDetail(detailArt); if (checked.has(k)) toast('บันทึกแล้ว');
 });
 
@@ -501,5 +553,5 @@ if (params.has('local')) showLocal();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 loadProducts();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshProducts() });
-dbAll().then(all => { for (const o of all) DAYS.set(o.day, o); rebuild(); refocus(); sync() });
+dbAll().then(all => { for (const o of all) DAYS.set(o.day, o); rebuild(); refocus(); sync().then(() => { pullShared(); flush() }); if (SHARE && !staff) askName() });
 })();

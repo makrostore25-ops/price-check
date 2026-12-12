@@ -123,6 +123,13 @@ main{padding:0 14px 28px}
 .cam-dlg video{width:100%;border-radius:12px;background:#000;aspect-ratio:4/3;object-fit:cover}
 .cam-dlg::backdrop{background:rgba(0,0,0,.6)}
 .cam-dlg .btn{border-color:#fff;color:#fff;width:100%}
+.name-dlg{border:0;border-radius:18px;padding:20px;width:min(380px,92vw);background:var(--card);color:var(--ink)}
+.name-dlg::backdrop{background:rgba(20,8,30,.55)}
+.name-dlg h2{margin:0 0 4px;font:700 20px Prompt,sans-serif}
+.name-dlg p{margin:0 0 12px;font-size:14px;color:var(--mute)}
+.name-dlg input{width:100%;height:50px;border:2px solid var(--line);border-radius:12px;padding:0 12px;font-size:18px;margin-bottom:12px;background:#fff}
+.name-dlg .btn{width:100%}
+#ttl{cursor:pointer}
 .local{display:flex;gap:10px;align-items:center;margin:14px;padding:12px;border:2px dashed var(--line);border-radius:12px;font-size:14px;color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
 .toast.on{opacity:1}

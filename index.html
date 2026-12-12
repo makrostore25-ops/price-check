@@ -79,6 +79,14 @@
   <span>ทดสอบ: เลือกไฟล์ PDF จากเครื่อง</span>
 </label>
 
+<dialog id="nameDlg" class="name-dlg">
+  <form id="nameForm" method="dialog">
+    <h2>ชื่อพนักงาน</h2>
+    <p>ใช้บันทึกว่าใครเปลี่ยนป้าย ผู้จัดการจะเห็นในหน้าติดตาม (เปลี่ยนได้ด้วยการแตะชื่อแอป)</p>
+    <input id="nameIn" maxlength="40" autocomplete="off" placeholder="เช่น สมชาย DF1" aria-label="ชื่อพนักงาน">
+    <button class="btn pri" type="submit">เริ่มใช้งาน</button>
+  </form>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="config.js"></script>
