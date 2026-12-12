@@ -210,7 +210,11 @@ function resolveArt(code) {
 
 // ---------- ติ๊กร่วมกันทุกเครื่อง + ส่งให้หน้าผู้จัดการ (Google Sheet) ----------
 const SHARE = !!CFG.CHECK_SHEET_URL;
-let staff = LS.get('pc-name', ''), outbox = LS.get('pc-outbox', []), flushing = false;
+// ชื่อพนักงานจำไว้แค่ในแท็บที่เปิดอยู่: ปิดเบราว์เซอร์/แท็บแล้วเปิดใหม่ หรือพักหน้าจอเกิน 30 นาที จะถามชื่อใหม่
+const SS = { get: k => { try { return sessionStorage.getItem(k) || '' } catch (e) { return '' } }, set: (k, v) => { try { sessionStorage.setItem(k, v) } catch (e) {} } };
+try { localStorage.removeItem('pc-name') } catch (e) {}
+const NAME_IDLE = 30 * 60e3; let hiddenAt = 0;
+let staff = SS.get('pc-name'), outbox = LS.get('pc-outbox', []), flushing = false;
 const justSent = new Map(); // key -> เวลาที่ส่ง (กันข้อมูลชีตที่ยังไม่อัปเดตมาทับ)
 const who = new Map(); // key -> ชื่อคนที่ติ๊ก
 const dev = LS.get('pc-dev', '') || (() => { const d = Math.random().toString(36).slice(2, 8); LS.set('pc-dev', d); return d })();
@@ -247,17 +251,21 @@ async function pullShared() {
 }
 function askName() {
   if (!SHARE) return;
-  const d = $('#nameDlg'); $('#nameIn').value = staff; d.showModal(); setTimeout(() => $('#nameIn').focus(), 50);
+  const d = $('#nameDlg'); if (d.open) return; $('#nameIn').value = staff; d.showModal(); setTimeout(() => $('#nameIn').focus(), 50);
 }
 $('#nameForm').addEventListener('submit', e => {
   e.preventDefault(); const v = $('#nameIn').value.trim(); if (!v) return;
-  staff = v; LS.set('pc-name', v); $('#nameDlg').close(); subLine(); refocus();
+  staff = v; SS.set('pc-name', v); $('#nameDlg').close(); subLine(); refocus();
 });
 $('#ttl').addEventListener('click', askName);
 if (SHARE) {
   setInterval(() => { if (!document.hidden) { flush(); pullShared() } }, 20e3);
   window.addEventListener('online', flush);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { flush(); pullShared() } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return }
+    if (hiddenAt && Date.now() - hiddenAt > NAME_IDLE) { staff = ''; SS.set('pc-name', ''); subLine(); askName() }
+    hiddenAt = 0; flush(); pullShared();
+  });
 }
 
 // ---------- UI helpers ----------
@@ -299,23 +307,39 @@ function render() {
   $('#q').placeholder = mode === 'scan' ? 'สแกน หรือพิมพ์ ART.NO' : 'สแกน หรือค้นหาสินค้า';
   mode === 'scan' ? renderScan() : renderList();
 }
+const DIVINFO = {
+  'F&V': ['🥬', 'ผักและผลไม้'], FV: ['🥬', 'ผักและผลไม้'], BUT: ['🥩', 'เนื้อสัตว์'], FISH: ['🐟', 'อาหารทะเล'], BK: ['🥐', 'เบเกอรี่'],
+  FZ: ['🧊', 'แช่แข็งและนม'], DF1: ['🥫', 'ของแห้ง · เครื่องดื่ม'], DF2: ['🍪', 'ขนม · เครื่องสำอาง'],
+  NF1: ['🔌', 'ไฟฟ้า · เครื่องเขียน'], NF2: ['🏠', 'ของใช้ในบ้าน · สิ่งทอ'], DRUG: ['💊', 'ยา']
+};
+const divCode = d => String(d || '').replace(/^\d+\./, '');
+const divInfo = d => DIVINFO[divCode(d).toUpperCase()] || ['📦', ''];
+function openDiv(d) { st.div = d; st.lim = 120; if (history.state !== 'div') history.pushState('div', ''); renderList(); scrollTo(0, 0) }
+function closeDiv() { st.div = ''; renderList(); scrollTo(0, 0) }
+function renderDivs(all, divs) {
+  return '<div class="dgrid">' + divs.map(d => {
+    const rs = all.filter(r => r.div === d), left = rs.filter(r => !checked.has(key(r))).length, n = rs.length, [ic, th] = divInfo(d);
+    const up = rs.filter(r => r.dir === 'U').length, ab = rs.filter(abn).length, pc = n ? Math.round((n - left) / n * 100) : 0;
+    return `<button class="dcard${left ? '' : ' fin'}" data-div="${esc(d)}"><span class="ic" aria-hidden="true">${ic}</span>`
+      + `<span class="dn2"><b>${esc(divCode(d))}</b><small>${esc(th)}</small></span>`
+      + `<span class="cnt">${left ? `<b>${left.toLocaleString()}</b> <small>เหลือ / ${n.toLocaleString()}</small>` : '<b class="ok">✓ ครบ</b> <small>' + n.toLocaleString() + ' รายการ</small>'}</span>`
+      + `<span class="pbar"><u style="width:${pc}%"></u></span>`
+      + `<span class="mini"><i class="up">▲${up}</i><i class="dn">▼${n - up}</i>${ab ? `<i class="ab">⚠${ab}</i>` : ''}</span></button>`;
+  }).join('') + '</div>';
+}
 function renderList() {
-  const all = rowsToday(), done = all.filter(r => checked.has(key(r))).length, up = all.filter(r => r.dir === 'U').length;
-  $('#pDone').textContent = done.toLocaleString(); $('#pAll').textContent = all.length.toLocaleString();
-  $('#pBar').style.width = (all.length ? done / all.length * 100 : 0) + '%';
-  $('#sUp').textContent = `▲ ขึ้น ${up.toLocaleString()}`; $('#sDn').textContent = `▼ ลง ${(all.length - up).toLocaleString()}`;
-  const ab = all.filter(abn).length; $('#sAb').textContent = ab ? `⚠ ผิดปกติ ${ab}` : '';
-  const pend = all.length - done, divs = [...new Set(all.map(r => r.div))].sort((a, b) => parseInt(a) - parseInt(b));
-  const cnt = d => all.filter(r => r.div === d && (!st.pending || !checked.has(key(r)))).length;
-  $('#chips').innerHTML = `<button class="chip" data-f="pending" aria-pressed="${st.pending}">ยังไม่เช็ค ${pend.toLocaleString()}</button>`
-    + (ab ? `<button class="chip" data-f="abn" aria-pressed="${st.abn}">⚠ ผิดปกติ</button>` : '')
-    + divs.map(d => `<button class="chip" data-div="${esc(d)}" aria-pressed="${st.div === d}">${esc(d.replace(/^\d+\./, ''))} ${cnt(d)}</button>`).join('');
+  const all = rowsToday(), divs = [...new Set(all.map(r => r.div))].sort((a, b) => parseInt(a) - parseInt(b));
   const rs = filtered();
+  const grid = !st.div && !st.q.trim() && !st.abn;
+  if (latest && grid) { $('#list').innerHTML = `<h2 class="dhead0">เลือกแผนก</h2>` + renderDivs(all, divs); return }
+  const head = st.div && !st.q.trim() ? (() => { const [ic, th] = divInfo(st.div), n = all.filter(r => r.div === st.div), left = n.filter(r => !checked.has(key(r))).length;
+    return `<div class="dhead"><button class="dback" id="dBack" aria-label="กลับไปเลือกแผนก">‹</button><span class="ic" aria-hidden="true">${ic}</span><span class="dn2"><b>${esc(divCode(st.div))}</b><small>${esc(th)}</small></span><span class="cnt"><b>${left.toLocaleString()}</b> <small>/ ${n.length.toLocaleString()}</small></span></div>` })() : '';
   if (!latest) { $('#list').innerHTML = `<div class="welcome"><b>ยังไม่มีข้อมูล</b>${configured ? 'อัปไฟล์ PDF ลงโฟลเดอร์ pdf ใน repo GitHub แล้วกดปุ่มรีเฟรชมุมขวาบน' : 'เลือกไฟล์ PDF ทดสอบด้านล่าง'}</div>`; return }
-  if (!rs.length) { $('#list').innerHTML = `<p class="empty">${st.pending && !st.q && !st.div && !st.abn ? 'เปลี่ยนป้ายครบทุกรายการแล้ว' : 'ไม่มีรายการตามตัวกรองนี้'}</p>`; return }
-  let h = '', lastD = '', lastG = '';
+  if (!rs.length) { $('#list').innerHTML = head + `<p class="empty">${st.pending && !st.q && !st.div && !st.abn ? 'เปลี่ยนป้ายครบทุกรายการแล้ว' : 'ไม่มีรายการตามตัวกรองนี้'}</p>`; return }
+  let h = head, lastD = head ? st.div : '', lastP = '', lastG = '';
   for (const r of rs.slice(0, st.lim)) {
-    if (r.div !== lastD) { lastD = r.div; lastG = ''; h += `<div class="grp div">${esc(r.div)}</div>` }
+    if (r.div !== lastD) { lastD = r.div; lastP = ''; lastG = ''; h += `<div class="grp div">${divInfo(r.div)[0]} ${esc(r.div)}</div>` }
+    if (r.dept && r.dept !== lastP) { lastP = r.dept; lastG = ''; h += `<div class="grp dept">${esc(String(r.dept).replace(/^\d+\s*/, ''))}</div>` }
     if (r.grp !== lastG) { lastG = r.grp; h += `<div class="grp">${esc(r.grp)}</div>` }
     h += itemHtml(r);
   }
@@ -328,22 +352,16 @@ function itemHtml(r) {
     + `<button class="nm" data-a="${r.art}"><b>${esc(r.desc)}</b><small>${abn(r) ? `<span class="tag w">⚠ ${pct(r) > 0 ? '+' : ''}${pct(r).toFixed(0)}%</span>` : ''}${r.art} · ${esc(r.t.slice(0, 5))}</small></button>`
     + `<span class="px"><s>${fmt(r.o)}</s><b class="${c}">${a} ${fmt(r.n)}</b></span></div>`;
 }
-$('#chips').addEventListener('click', e => {
-  const b = e.target.closest('.chip'); if (!b) return;
-  if (b.dataset.f === 'pending') st.pending = !st.pending;
-  else if (b.dataset.f === 'abn') st.abn = !st.abn;
-  else st.div = st.div === b.dataset.div ? '' : b.dataset.div;
-  st.lim = 120; renderList();
-});
 $('#list').addEventListener('change', e => {
   const c = e.target.closest('input[data-k]'); if (!c) return;
   setCheck(c.dataset.k, c.checked);
   c.closest('.item').classList.toggle('done', c.checked);
-  const all = rowsToday(), done = all.filter(r => checked.has(key(r))).length;
-  $('#pDone').textContent = done.toLocaleString(); $('#pBar').style.width = (all.length ? done / all.length * 100 : 0) + '%';
+  const hb = $('#list .dhead .cnt b'); if (hb && st.div) hb.textContent = rowsToday().filter(r => r.div === st.div && !checked.has(key(r))).length.toLocaleString();
 });
 $('#list').addEventListener('click', e => {
   if (e.target.id === 'more') { st.lim += 120; renderList(); return }
+  if (e.target.closest('#dBack')) { history.state === 'div' ? history.back() : closeDiv(); return }
+  const dc = e.target.closest('.dcard'); if (dc) { openDiv(dc.dataset.div); return }
   const n = e.target.closest('.nm'); if (n) openDetail(+n.dataset.a);
 });
 
@@ -459,7 +477,7 @@ function openDetail(art, note) {
 function focusDetail() { const q = $('#dq'); q.value = ''; kbOff(q); setTimeout(() => { if (!$('#detail').hidden) q.focus({ preventScroll: true }) }, 30) }
 function closeDetail() { $('#detail').hidden = true; detailArt = null; render(); refocus() }
 $('#backBtn').addEventListener('click', () => history.state === 'detail' ? history.back() : closeDetail());
-window.addEventListener('popstate', () => { if (!$('#detail').hidden) closeDetail() });
+window.addEventListener('popstate', () => { if (!$('#detail').hidden) closeDetail(); else if (st.div) closeDiv() });
 // สแกนต่อในหน้ารายละเอียด: ยิงสินค้าตัวถัดไปได้เลย ไม่ต้องกดกลับ
 $('#dScanForm').addEventListener('submit', e => {
   e.preventDefault();
