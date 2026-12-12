@@ -362,14 +362,14 @@ $('#syncBtn').addEventListener('click', () => sync(true));
 
 // ---------- detail ----------
 let detailArt = null;
-function openDetail(art) {
+function openDetail(art, note) {
   const rs = (byArt.get(art) || []).slice().sort((a, b) => dnum(a.day).localeCompare(dnum(b.day)));
   if (!rs.length) { toast('ไม่พบสินค้า ' + art); return }
   detailArt = art;
   const ch = rs.filter(r => r.dir !== 'S');
   const r = (latest && latest.rows.find(x => x.art === art && x.dir !== 'S')) || ch[ch.length - 1] || rs[rs.length - 1];
   const isToday = latest && r.day === latest.day && r.dir !== 'S', on = checked.has(key(r)), d = r.n - r.o, D = r.dir === 'D';
-  $('#dbody').innerHTML = `<div><h2>${esc(r.desc)}</h2><div class="meta">ART.NO ${r.art} · ${esc(r.div)} · ${esc(r.grp)}</div></div>`
+  $('#dbody').innerHTML = (note ? `<div class="dnote${note.bad ? ' bad' : ''}">${esc(note.text)}</div>` : '') + `<div><h2>${esc(r.desc)}</h2><div class="meta">ART.NO ${r.art} · ${esc(r.div)} · ${esc(r.grp)}</div></div>`
     + `<section class="pcard"><span class="l">ราคาใหม่ · ${dayLbl(r.day)} ${esc(r.t.slice(0, 5))} น.</span><span class="l r">ราคาเดิม</span>`
     + `<span class="now ${r.dir}">${fmt(r.n)}</span><span class="old r">${fmt(r.o)}</span>`
     + `<span class="chg ${r.dir}">${r.dir === 'S' ? 'ราคาไม่เปลี่ยน' : `${D ? '▼ ลด' : '▲ เพิ่ม'} ${fmt(Math.abs(d))} บาท (${pct(r) > 0 ? '+' : '−'}${Math.abs(pct(r)).toFixed(1)}%)`}</span><span class="warn r">${abn(r) ? '⚠ ผิดปกติ' : ''}</span></section>`
@@ -379,10 +379,29 @@ function openDetail(art) {
   $('#detail').hidden = false; $('#detail').scrollTop = 0;
   if (history.state !== 'detail') history.pushState('detail', '');
   drawChart(rs); requestAnimationFrame(() => drawChart());
+  focusDetail();
 }
+function focusDetail() { const q = $('#dq'); q.value = ''; q.setAttribute('inputmode', 'none'); setTimeout(() => { if (!$('#detail').hidden) q.focus({ preventScroll: true }) }, 30) }
 function closeDetail() { $('#detail').hidden = true; detailArt = null; render(); refocus() }
 $('#backBtn').addEventListener('click', () => history.state === 'detail' ? history.back() : closeDetail());
 window.addEventListener('popstate', () => { if (!$('#detail').hidden) closeDetail() });
+// สแกนต่อในหน้ารายละเอียด: ยิงสินค้าตัวถัดไปได้เลย ไม่ต้องกดกลับ
+$('#dScanForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('#dq').value.trim(); $('#dq').value = ''; if (!v) return;
+  const res = lookup(v);
+  const plain = (head, title, sub) => { detailArt = null; $('#dbody').innerHTML = `<div class="rcard"><div class="rhead none">${esc(head)}</div><div class="rbody"><span class="n">${esc(title)}</span><span class="m">${esc(sub)}</span></div></div>`; focusDetail() };
+  if (!res || !res.art) { if (navigator.vibrate) navigator.vibrate(300); plain('ไม่รู้จักบาร์โค้ดนี้', v.replace(/\D/g, ''), prodInfo.count ? 'ไม่พบในฐานข้อมูลสินค้า ลองพิมพ์ ART.NO แทน' : 'ยังโหลดฐานข้อมูลสินค้าไม่ได้ ลองพิมพ์ ART.NO แทน'); return }
+  const m = master.get(res.art), name = res.r ? res.r.desc : m ? m.d : 'ART.NO ' + res.art;
+  recent = [{ art: res.art, name }].concat(recent.filter(x => x.art !== res.art)).slice(0, 8); LS.set('pc-recent', recent);
+  if (!byArt.has(res.art)) { if (navigator.vibrate) navigator.vibrate(40); plain('ไม่มีการปรับราคา · ไม่ต้องเปลี่ยนป้าย', name, `ART.NO ${res.art}${res.code ? ' · สแกน ' + res.code : ''}`); return }
+  const need = res.r && res.r.dir !== 'S' && !checked.has(key(res.r));
+  if (navigator.vibrate) navigator.vibrate(need ? [60, 40, 60] : 40);
+  openDetail(res.art, need ? { text: 'ต้องเปลี่ยนป้าย' + (res.code ? ' · สแกน ' + res.code : '') } : res.r && res.r.dir !== 'S' ? { text: '✓ เปลี่ยนป้ายแล้ว' } : null);
+  $('#detail').scrollTop = 0;
+});
+$('#dq').addEventListener('pointerdown', () => $('#dq').setAttribute('inputmode', 'numeric'));
+$('#detail').addEventListener('click', e => { if (!e.target.closest('button,input,a')) focusDetail() });
 $('#dbody').addEventListener('click', e => {
   if (!e.target.closest('#dDone')) return;
   const r = latest.rows.find(x => x.art === detailArt && x.dir !== 'S'); if (!r) return;

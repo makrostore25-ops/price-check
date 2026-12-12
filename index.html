@@ -58,7 +58,10 @@
 <section id="detail" class="detail" hidden aria-label="รายละเอียดสินค้า">
   <header class="dbar">
     <button class="ib back" id="backBtn" aria-label="กลับ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <span>รายละเอียดสินค้า</span>
+    <form class="dscan" id="dScanForm" autocomplete="off">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/></svg>
+      <input id="dq" type="search" inputmode="none" enterkeyhint="search" placeholder="สแกนสินค้าถัดไป" aria-label="สแกนสินค้าถัดไป">
+    </form>
   </header>
   <div class="dbody" id="dbody"></div>
 </section>
