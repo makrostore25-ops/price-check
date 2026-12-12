@@ -66,7 +66,7 @@ async function loadFiles() {
     // อ่านเฉพาะใบล่าสุดก่อน (เร็ว) ใบเก่ากว่าค่อยอ่านเมื่อเลือกดู
     const need = want.filter((f, i) => { const o = DAYS.get(f.day); return (i === 0 || f.day === day) && (!o || o.fileId !== f.id || o.pv !== PV) });
     for (const f of need) await readFile(f);
-    filesKnown = want; fillDays();
+    filesKnown = want; const before = day; fillDays(); if (day !== before) pull();
   } catch (e) { console.error(e); banner('ดึงไฟล์ PDF ไม่สำเร็จ — ใช้ข้อมูลที่มีในเครื่อง', true) }
   finally { loading = false }
 }
@@ -83,12 +83,14 @@ async function readFile(f) {
 function fillDays() {
   const ds = new Set([...DAYS.keys(), ...filesKnown.map(f => f.day)]);
   const list = [...ds].sort((a, b) => dnum(b).localeCompare(dnum(a))).slice(0, CFG.MANAGER_DAYS);
-  if (!day || !ds.has(day)) day = list[0] || null;
+  // ยึดใบล่าสุด (วันนี้) เสมอ เว้นแต่ผู้จัดการเลือกวันอื่นเอง
+  if (!picked || !day || !ds.has(day)) { const nd = list[0] || null; if (nd !== day) { day = nd; state = {}; lastOk = 0 } }
   $('#daySel').innerHTML = list.map(d => `<option value="${esc(d)}"${d === day ? ' selected' : ''}>${esc(dayLbl(d))}</option>`).join('');
   render();
 }
+let picked = false;
 $('#daySel').addEventListener('change', async e => {
-  day = e.target.value; state = {}; render();
+  day = e.target.value; picked = day !== ($('#daySel').options[0] || {}).value; state = {}; render();
   if (!DAYS.has(day)) { const f = filesKnown.find(x => x.day === day); if (f) { await readFile(f); render() } }
   pull();
 });
