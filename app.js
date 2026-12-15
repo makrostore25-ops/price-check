@@ -42,6 +42,11 @@ function rebuild() {
   latest = days.length ? DAYS.get(days[days.length - 1]) : null;
   byArt = new Map();
   for (const d of days) for (const r of DAYS.get(d).rows) { r.day = d; (byArt.get(r.art) || byArt.set(r.art, []).get(r.art)).push(r) }
+  // รายการซ้ำ: ราคาใหม่เท่ากับครั้งก่อนที่สินค้านี้ถูกปรับ → ป้ายบนชั้นควรเป็นราคานี้อยู่แล้ว
+  for (const rs of byArt.values()) {
+    let prev = null;
+    for (const r of rs) { if (r.dir === 'S') continue; r.rep = prev && Math.abs(prev.n - r.n) < 1e-9 ? prev.day : ''; prev = r }
+  }
   const store = latest && latest.store;
   $('#ttl').textContent = 'เช็คราคา' + (store ? ' · ' + store : '');
   document.title = $('#ttl').textContent;
@@ -223,17 +228,17 @@ function setCheck(k, on) {
   if (!SHARE) return;
   const [day, art, t] = k.split('|'), d = DAYS.get(day), r = d && d.rows.find(x => x.art === +art && x.t === t);
   outbox = outbox.filter(x => x.k !== k).concat([{ k, day, art: +art, t, on: on ? 1 : 0, name: staff || 'ไม่ระบุชื่อ', dev, div: r ? r.div : '', desc: r ? r.desc : '', o: r ? r.o : '', n: r ? r.n : '' }]);
-  LS.set('pc-outbox', outbox); on ? who.set(k, staff) : who.delete(k); flush();
+  LS.set('pc-outbox', outbox); on ? who.set(k, staff) : who.delete(k); if (!setCheck.hold) flush();
 }
 async function flush() {
   if (!SHARE || flushing || !outbox.length || !navigator.onLine) return;
-  flushing = true; const batch = outbox.slice(0, 200);
+  flushing = true; const batch = outbox.slice(0, 200); let ok = false;
   try {
     const res = await fetch(CFG.CHECK_SHEET_URL, { method: 'POST', body: JSON.stringify({ events: batch }) });
     const j = await res.json();
-    if (j.ok) { outbox = outbox.filter(x => !batch.includes(x)); LS.set('pc-outbox', outbox); const t = Date.now(); batch.forEach(x => justSent.set(x.k, t)) }
+    if (j.ok) { ok = true; outbox = outbox.filter(x => !batch.includes(x)); LS.set('pc-outbox', outbox); const t = Date.now(); batch.forEach(x => justSent.set(x.k, t)) }
   } catch (e) {} finally { flushing = false }
-  if (outbox.length) setTimeout(flush, 8000);
+  if (outbox.length) setTimeout(flush, ok ? 300 : 8000);
 }
 async function pullShared() {
   if (!SHARE || !latest) return;
@@ -325,13 +330,21 @@ function closeDiv() { st.div = ''; renderList(); scrollTo(0, 0) }
 function renderDivs(all, divs) {
   return '<div class="dgrid">' + divs.map(d => {
     const rs = all.filter(r => r.div === d), left = rs.filter(r => !checked.has(key(r))).length, n = rs.length, [ic, th] = divInfo(d);
+    const rpl = rs.filter(r => r.rep && !checked.has(key(r))).length;
     const up = rs.filter(r => r.dir === 'U').length, ab = rs.filter(abn).length, pc = n ? Math.round((n - left) / n * 100) : 0;
     return `<button class="dcard${left ? '' : ' fin'}" data-div="${esc(d)}"><span class="ic" aria-hidden="true">${ic}</span>`
       + `<span class="dn2"><b>${esc(divCode(d))}</b><small>${esc(th)}</small></span>`
       + `<span class="cnt">${left ? `<b>${left.toLocaleString()}</b> <small>เหลือ / ${n.toLocaleString()}</small>` : '<b class="ok">✓ ครบ</b> <small>' + n.toLocaleString() + ' รายการ</small>'}</span>`
       + `<span class="pbar"><u style="width:${pc}%"></u></span>`
-      + `<span class="mini"><i class="up">▲${up}</i><i class="dn">▼${n - up}</i>${ab ? `<i class="ab">⚠${ab}</i>` : ''}</span></button>`;
+      + `<span class="mini"><i class="up">▲${up}</i><i class="dn">▼${n - up}</i>${ab ? `<i class="ab">⚠${ab}</i>` : ''}${rpl ? `<i class="rp">🔁${rpl}</i>` : ''}</span></button>`;
   }).join('') + '</div>';
+}
+function bulkRep() {
+  const rs = rowsToday().filter(r => r.div === st.div && r.rep && !checked.has(key(r))); if (!rs.length) return;
+  if (!staff) { askName(); return }
+  if (!confirm(`ติ๊ก "เปลี่ยนแล้ว" ${rs.length.toLocaleString()} รายการซ้ำของแผนก ${divCode(st.div)}?\n\nรายการเหล่านี้ราคาใหม่เท่ากับครั้งก่อน ป้ายบนชั้นควรเป็นราคาใหม่อยู่แล้ว\nถ้าเจอป้ายไหนยังเป็นราคาเก่า ให้เปลี่ยนป้ายนั้นด้วย`)) return;
+  setCheck.hold = true; try { for (const r of rs) setCheck(key(r), true) } finally { setCheck.hold = false }
+  flush(); renderList(); toast(`ติ๊กแล้ว ${rs.length.toLocaleString()} รายการ`);
 }
 function renderList() {
   const all = rowsToday(), divs = [...new Set(all.map(r => r.div))].sort((a, b) => parseInt(a) - parseInt(b));
@@ -339,7 +352,8 @@ function renderList() {
   const grid = !st.div && !st.q.trim() && !st.abn;
   if (latest && grid) { $('#list').innerHTML = `<h2 class="dhead0">เลือกแผนก</h2>` + renderDivs(all, divs); return }
   const head = st.div && !st.q.trim() ? (() => { const [ic, th] = divInfo(st.div), n = all.filter(r => r.div === st.div), left = n.filter(r => !checked.has(key(r))).length;
-    return `<div class="dhead"><button class="dback" id="dBack" aria-label="กลับไปเลือกแผนก">‹</button><span class="ic" aria-hidden="true">${ic}</span><span class="dn2"><b>${esc(divCode(st.div))}</b><small>${esc(th)}</small></span><span class="cnt"><b>${left.toLocaleString()}</b> <small>/ ${n.length.toLocaleString()}</small></span></div>` })() : '';
+    return `<div class="dhead"><button class="dback" id="dBack" aria-label="กลับไปเลือกแผนก">‹</button><span class="ic" aria-hidden="true">${ic}</span><span class="dn2"><b>${esc(divCode(st.div))}</b><small>${esc(th)}</small></span><span class="cnt"><b>${left.toLocaleString()}</b> <small>/ ${n.length.toLocaleString()}</small></span></div>`
+      + (() => { const rp = n.filter(r => r.rep && !checked.has(key(r))).length; return rp ? `<button class="bulk" id="bulkRep"><span>🔁 ติ๊กรายการซ้ำทั้งหมด <b>${rp.toLocaleString()}</b> รายการ</span><small>ราคาใหม่เท่ากับครั้งก่อน · ป้ายเดิมใช้ได้</small></button>` : '' })() })() : '';
   if (!latest) { $('#list').innerHTML = `<div class="welcome"><b>ยังไม่มีข้อมูล</b>${configured ? 'อัปไฟล์ PDF ลงโฟลเดอร์ pdf ใน repo GitHub แล้วกดปุ่มรีเฟรชมุมขวาบน' : 'เลือกไฟล์ PDF ทดสอบด้านล่าง'}</div>`; return }
   if (!rs.length) { $('#list').innerHTML = head + `<p class="empty">${st.pending && !st.q && !st.div && !st.abn ? 'เปลี่ยนป้ายครบทุกรายการแล้ว' : 'ไม่มีรายการตามตัวกรองนี้'}</p>`; return }
   let h = head, lastD = head ? st.div : '', lastP = '', lastG = '';
@@ -355,7 +369,7 @@ function renderList() {
 function itemHtml(r) {
   const on = checked.has(key(r)), c = r.dir === 'U' ? 'up' : 'dn', a = r.dir === 'U' ? '▲' : '▼';
   return `<div class="item${on ? ' done' : ''}"><input type="checkbox" data-k="${esc(key(r))}" ${on ? 'checked' : ''} aria-label="เปลี่ยนป้ายแล้ว ${r.art}">`
-    + `<button class="nm" data-a="${r.art}"><b>${esc(r.desc)}</b><small>${abn(r) ? `<span class="tag w">⚠ ${pct(r) > 0 ? '+' : ''}${pct(r).toFixed(0)}%</span>` : ''}${r.art} · ${esc(r.t.slice(0, 5))}</small></button>`
+    + `<button class="nm" data-a="${r.art}"><b>${esc(r.desc)}</b><small>${r.rep ? `<span class="tag rp" title="ราคาใหม่เท่ากับใบวันที่ ${r.rep}">🔁 ซ้ำ ${+r.rep.slice(0, 2)}/${+r.rep.slice(3, 5)}</span>` : ''}${abn(r) ? `<span class="tag w">⚠ ${pct(r) > 0 ? '+' : ''}${pct(r).toFixed(0)}%</span>` : ''}${r.art} · ${esc(r.t.slice(0, 5))}</small></button>`
     + `<span class="px"><s>${fmt(r.o)}</s><b class="${c}">${a} ${fmt(r.n)}</b></span></div>`;
 }
 $('#list').addEventListener('change', e => {
@@ -366,6 +380,7 @@ $('#list').addEventListener('change', e => {
 });
 $('#list').addEventListener('click', e => {
   if (e.target.id === 'more') { st.lim += 120; renderList(); return }
+  if (e.target.closest('#bulkRep')) { bulkRep(); return }
   if (e.target.closest('#dBack')) { history.state === 'div' ? history.back() : closeDiv(); return }
   const dc = e.target.closest('.dcard'); if (dc) { openDiv(dc.dataset.div); return }
   const n = e.target.closest('.nm'); if (n) openDetail(+n.dataset.a);
