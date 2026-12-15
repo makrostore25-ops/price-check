@@ -98,13 +98,22 @@ async function listFiles() {
     const d = new Date(now); d.setDate(now.getDate() - i);
     const ds = String(d.getDate()).padStart(2, '0') + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + d.getFullYear();
     const name = (CFG.PDF_PREFIX || 'Pricing_Store025_') + ds + '.pdf', url = folder + '/' + encodeURIComponent(name);
-    try { const r = await fetch(url, { method: 'HEAD', cache: 'no-cache' }); if (r.ok) out.push({ name, url, id: r.headers.get('etag') || r.headers.get('last-modified') || name }) } catch (e) {}
+    try { const r = await fetch(url, { method: 'HEAD', cache: 'no-cache' }); if (r.ok) { const size = +r.headers.get('content-length') || 0; out.push({ name, size, id: size ? 'len:' + size : (r.headers.get('etag') || name), url: url + (size ? '?v=s' + size : '') }) } } catch (e) {}
   }
   if (!out.length && !navigator.onLine) throw new Error('offline');
   return out;
 }
 const PV = 2; // เวอร์ชันการอ่าน: เปลี่ยนเลขนี้เมื่อต้องการให้ทุกเครื่องอ่านไฟล์ใหม่ทั้งหมด
 let syncing = false;
+// ไฟล์เดิมหรือไม่: GitHub API ให้ sha, ทางสำรองให้แค่ขนาดไฟล์ — เทียบให้ถูกทั้งสองทาง ไม่ต้องอ่านไฟล์ใหม่ทุกครั้งที่สลับทาง
+const isSha = id => /^[0-9a-f]{40}$/.test(String(id || ''));
+function sameFile(o, f) {
+  if (!o || o.pv !== PV || o.fileId === 'stale') return false;
+  if (o.fileId === f.id) return true;
+  if (isSha(f.id) && isSha(o.fileId)) return false;                  // GitHub บอกว่าไฟล์ถูกแก้จริง
+  if (f.size && o.size) return f.size === o.size;                    // ข้ามทาง: ดูจากขนาดไฟล์
+  return !isSha(f.id);                                               // ทางสำรองไม่รู้ขนาด: ใช้ของเดิมไปก่อน
+}
 async function sync(manual) {
   if (syncing) return;
   if (!configured) { showLocal(); return }
@@ -113,7 +122,7 @@ async function sync(manual) {
     const files = (await listFiles()).map(f => ({ ...f, day: nameDay(f.name) })).filter(f => f.day);
     const per = new Map(); for (const f of files) per.set(f.day, f);
     const want = [...per.values()].sort((a, b) => dnum(b.day).localeCompare(dnum(a.day))).slice(0, CFG.KEEP_DAYS);
-    const todo = want.filter(f => { const o = DAYS.get(f.day); return !o || o.fileId !== f.id || o.pv !== PV });
+    const todo = want.filter(f => { const o = DAYS.get(f.day); if (sameFile(o, f)) { if (o.fileId !== f.id && !isSha(o.fileId)) { o.fileId = f.id; dbPut(o) } return false } return true });
     let fail = 0;
     for (let i = 0; i < todo.length; i++) {
       const f = todo[i];
@@ -124,7 +133,7 @@ async function sync(manual) {
       const p = await parsePdf(buf, f.name, (a, b) => banner(`กำลังอ่าน ${f.name} (${i + 1}/${todo.length})`, a / b));
       // ได้ไฟล์ไม่ตรงกับที่ GitHub บอก (เว็บยังส่งฉบับเก่า) → ยังไม่จำ sha รอบหน้าจะอ่านใหม่
       const stale = !!f.size && got !== f.size;
-      const o = { day: p.day, store: p.store, summary: p.summary, rows: p.rows, ok: verify(p), fileId: stale ? 'stale' : f.id, name: f.name, pv: PV };
+      const o = { day: p.day, store: p.store, summary: p.summary, rows: p.rows, ok: verify(p), fileId: stale ? 'stale' : f.id, size: got, name: f.name, pv: PV };
       DAYS.set(o.day, o); dbPut(o); if (stale) fail++;
     }
     if (want.length) { const keep = new Set(want.map(f => f.day)); for (const d of [...DAYS.keys()]) if (!keep.has(d)) { DAYS.delete(d); dbDel(d) } }
@@ -419,9 +428,17 @@ function renderScan() {
     return `<button class="rec" data-a="${x.art}"><i style="background:${col}">${!r ? '–' : on ? '✓' : '!'}</i><span>${esc(x.name)}</span><small style="color:${!r ? 'var(--mute)' : on ? 'var(--dn)' : 'var(--warn)'}">${st}</small></button>`;
   }).join('') : '<p class="empty" style="padding:16px">ยังไม่มีการสแกน</p>';
 }
+// สแกนตัวเดิมซ้ำ (ห่างกันเกิน 1 วินาที กันเครื่องยิงเบิ้ล) = กด "เปลี่ยนป้ายแล้ว"
+let lastScan = { art: null, t: 0 };
+function isRescan(art) { const ok = art && lastScan.art === art && Date.now() - lastScan.t > 1000; lastScan = { art, t: Date.now() }; return ok }
 function doScan(code) {
   const res = lookup(code);
   if (!res) { toast('ไม่พบข้อมูล'); return }
+  const again = isRescan(res.art);
+  if (again && current && current.r && res.r && current.art === res.art && res.r.dir !== 'S' && !checked.has(key(res.r))) {
+    setCheck(key(res.r), true); if (navigator.vibrate) navigator.vibrate(40);
+    toast('✓ เปลี่ยนป้ายแล้ว (สแกนซ้ำ) · สแกนตัวถัดไปได้เลย'); current = null; lastScan.art = null; renderScan(); refocus(); return;
+  }
   current = res;
   if (res.art) {
     const m = master.get(res.art), name = res.r ? res.r.desc : m ? m.d : 'ART.NO ' + res.art;
@@ -468,7 +485,7 @@ $('#searchForm').addEventListener('submit', e => {
   if (mode === 'scan') { doScan(v); return }
   const res = /^\d{4,}$/.test(v) ? lookup(v) : null;
   if (res && res.art && !byArt.has(res.art)) { toast(`ART.NO ${res.art} ไม่มีการปรับราคา`); maybeNewer(res.art); return }
-  if (res && byArt.has(res.art)) { openDetail(res.art); $('#q').value = ''; st.q = ''; renderList(); }
+  if (res && byArt.has(res.art)) { lastScan = { art: res.art, t: Date.now() }; openDetail(res.art); $('#q').value = ''; st.q = ''; renderList(); }
 });
 let qt; $('#q').addEventListener('input', e => { if (mode === 'scan') return; clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; st.lim = 120; renderList() }, 150) });
 $('#modeBtn').addEventListener('click', () => { mode = mode === 'scan' ? 'list' : 'scan'; LS.set('pc-mode', mode); current = null; $('#q').value = ''; st.q = ''; render(); refocus() });
@@ -510,6 +527,10 @@ $('#dScanForm').addEventListener('submit', e => {
   recent = [{ art: res.art, name }].concat(recent.filter(x => x.art !== res.art)).slice(0, 8); LS.set('pc-recent', recent);
   if (!byArt.has(res.art)) { if (navigator.vibrate) navigator.vibrate(40); plain('ไม่มีการปรับราคา · ไม่ต้องเปลี่ยนป้าย', name, `ART.NO ${res.art}${res.code ? ' · สแกน ' + res.code : ''}`); maybeNewer(res.art); return }
   const need = res.r && res.r.dir !== 'S' && !checked.has(key(res.r));
+  if (isRescan(res.art) && need && detailArt === res.art) {
+    setCheck(key(res.r), true); if (navigator.vibrate) navigator.vibrate(40); lastScan.art = null;
+    openDetail(res.art, { text: '✓ เปลี่ยนป้ายแล้ว (สแกนซ้ำ)' }); toast('บันทึกแล้ว · สแกนตัวถัดไปได้เลย'); $('#detail').scrollTop = 0; return;
+  }
   if (navigator.vibrate) navigator.vibrate(need ? [60, 40, 60] : 40);
   openDetail(res.art, need ? { text: 'ต้องเปลี่ยนป้าย' + (res.code ? ' · สแกน ' + res.code : '') } : res.r && res.r.dir !== 'S' ? { text: '✓ เปลี่ยนป้ายแล้ว' } : null);
   $('#detail').scrollTop = 0;
