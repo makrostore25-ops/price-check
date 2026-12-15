@@ -170,6 +170,72 @@ let qt; $('#q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeo
 $('#more').addEventListener('click', () => { ui.lim += 200; render() });
 $('#refresh').addEventListener('click', async () => { const b = $('#refresh'); b.classList.add('spin'); try { await loadFiles(); await pull() } finally { b.classList.remove('spin') } });
 
+// ---------- Export PDF: รายงาน A4 แนวนอน ----------
+const DIVINFO = { 'F&V': ['🥬', 'ผักและผลไม้'], FV: ['🥬', 'ผักและผลไม้'], BUT: ['🥩', 'เนื้อสัตว์'], FISH: ['🐟', 'อาหารทะเล'], BK: ['🥐', 'เบเกอรี่'], FZ: ['🧊', 'แช่แข็งและนม'], DF1: ['🥫', 'ของแห้ง · เครื่องดื่ม'], DF2: ['🍪', 'ขนม · เครื่องสำอาง'], NF1: ['🔌', 'ไฟฟ้า · เครื่องเขียน'], NF2: ['🏠', 'ของใช้ในบ้าน · สิ่งทอ'], DRUG: ['💊', 'ยา'] };
+const dc = d => String(d || '').replace(/^\d+\./, '');
+const di = d => DIVINFO[dc(d).toUpperCase()] || ['📦', ''];
+function buildReport() {
+  const d = DAYS.get(day); if (!d) return false;
+  const rows = d.rows.filter(r => r.dir !== 'S').map(r => { r.day = d.day; return r });
+  const isOn = r => { const v = state[key(r)]; return v && v[0] };
+  const total = rows.length, done = rows.filter(isOn), left = rows.filter(r => !isOn(r)), p = total ? done.length / total * 100 : 0;
+  const ups = rows.filter(r => r.dir === 'U').length, dns = total - ups, ab = rows.filter(abn).length;
+  const bar = x => `<span class="r-bar"><u style="width:${Math.min(100, x).toFixed(1)}%"></u></span>`;
+  const now = new Date(), printed = `${now.getDate()} ${TM[now.getMonth()]} ${now.getFullYear()} ${hm(now)} น.`;
+  const store = d.store || CFG.STORE || '';
+  const divs = [...new Set(rows.map(r => r.div))].sort((a, b) => parseInt(a) - parseInt(b));
+  // ผู้เปลี่ยนป้าย
+  const sf = new Map();
+  for (const r of done) { const n = String(state[key(r)][1] || '–').trim() || '–'; const o = sf.get(n) || { n: 0, d: new Set() }; o.n++; o.d.add(dc(r.div)); sf.set(n, o) }
+  let staff = [...sf].sort((a, b) => b[1].n - a[1].n);
+  if (staff.length > 12) { const rest = staff.slice(11); staff = staff.slice(0, 11).concat([[`อื่น ๆ (${rest.length} คน)`, { n: rest.reduce((s, x) => s + x[1].n, 0), d: new Set() }]]) }
+  // รายการค้าง แบ่งหน้า: 2 คอลัมน์ x 24 แถว (รวมหัวแผนก)
+  const order = new Map(divs.map((v, i) => [v, i]));
+  const pend = left.slice().sort((a, b) => order.get(a.div) - order.get(b.div) || String(a.art).localeCompare(String(b.art), undefined, { numeric: true }));
+  const PER = 24, cols = []; let col = [], n = 0, last = null;
+  for (const r of pend) {
+    const need = r.div !== last ? 2 : 1;
+    if (n + need > PER) { cols.push(col); col = []; n = 0; last = null }
+    if (r.div !== last) { col.push({ g: r.div }); last = r.div; n++ }
+    col.push(r); n++;
+  }
+  if (col.length) cols.push(col);
+  const listPages = []; for (let i = 0; i < cols.length; i += 2) listPages.push(cols.slice(i, i + 2));
+  const npg = 1 + listPages.length;
+  const head = (sub, pg) => `<header><div><b>รายงานการเปลี่ยนป้ายราคา</b><small>สาขา ${esc(store)} · ใบปรับราคาวันที่ ${dayLbl(d.day)}</small></div><div class="r-meta">${sub}<small>พิมพ์ ${printed} · หน้า ${pg}/${npg}</small></div></header>`;
+  const dtr = divs.map(v => {
+    const rs = rows.filter(r => r.div === v), k = rs.filter(isOn).length, pp = k / rs.length * 100, [ic, th] = di(v);
+    const [cls, lab] = k === rs.length ? ['ok', 'เสร็จแล้ว'] : k === 0 ? ['lo', 'ยังไม่เริ่ม'] : pp < 70 ? ['mid', 'กำลังทำ'] : ['go', 'ใกล้เสร็จ'];
+    return `<tr><td class="r-l">${ic} <b>${esc(dc(v))}</b> <small>${esc(th)}</small></td><td>${nf(rs.length)}</td><td class="r-U">${nf(rs.filter(r => r.dir === 'U').length)}</td><td class="r-D">${nf(rs.filter(r => r.dir === 'D').length)}</td><td><b>${nf(k)}</b></td><td>${nf(rs.length - k)}</td><td class="r-pc"><b>${pp.toFixed(0)}%</b>${bar(pp)}</td><td><span class="r-st r-${cls}">${lab}</span></td></tr>`;
+  }).join('') + `<tr class="r-tot"><td class="r-l"><b>รวมทั้งสาขา</b></td><td>${nf(total)}</td><td class="r-U">${nf(ups)}</td><td class="r-D">${nf(dns)}</td><td><b>${nf(done.length)}</b></td><td>${nf(left.length)}</td><td class="r-pc"><b>${p.toFixed(0)}%</b>${bar(p)}</td><td></td></tr>`;
+  const str = staff.length ? staff.map(([nm, o]) => `<tr><td class="r-l">${esc(nm)}</td><td class="r-l"><small>${esc([...o.d].join(' / '))}</small></td><td><b>${nf(o.n)}</b></td></tr>`).join('') : '<tr><td colspan="3" class="r-l"><small>ยังไม่มีการเปลี่ยนป้าย</small></td></tr>';
+  let h = `<section class="r-rp">${head('สรุปภาพรวม', 1)}
+<div class="r-kpis">
+<div class="r-k r-big"><span>ความคืบหน้า</span><b>${p.toFixed(p > 0 && p < 10 ? 1 : 0)}%</b>${bar(p)}<small>เปลี่ยนแล้ว ${nf(done.length)} จาก ${nf(total)} รายการ</small></div>
+<div class="r-k"><span>เปลี่ยนแล้ว</span><b class="r-ok">${nf(done.length)}</b><small>รายการ</small></div>
+<div class="r-k"><span>ยังไม่เปลี่ยน</span><b class="r-wk">${nf(left.length)}</b><small>รายการ</small></div>
+<div class="r-k"><span>ราคาขึ้น</span><b class="r-U">▲ ${nf(ups)}</b><small>รายการ</small></div>
+<div class="r-k"><span>ราคาลง</span><b class="r-D">▼ ${nf(dns)}</b><small>รายการ</small></div>
+<div class="r-k"><span>⚠ ผิดปกติ (±${CFG.ABNORMAL_PCT}%)</span><b class="r-wk">${nf(ab)}</b><small>รายการ</small></div>
+</div>
+<div class="r-cols"><div><h3>รายแผนก</h3><table class="r-dv"><thead><tr><th class="r-l">แผนก</th><th>ทั้งหมด</th><th>ขึ้น</th><th>ลง</th><th>เปลี่ยนแล้ว</th><th>คงเหลือ</th><th>ความคืบหน้า</th><th>สถานะ</th></tr></thead><tbody>${dtr}</tbody></table></div>
+<div><h3>ผู้เปลี่ยนป้าย</h3><table><thead><tr><th class="r-l">ชื่อ</th><th class="r-l">แผนก</th><th>รายการ</th></tr></thead><tbody>${str}</tbody></table>
+<div class="r-sign"><div><span></span>Duty Mgr. / ASGM</div><div><span></span>SGM</div></div></div></div>
+<footer>หมายเหตุ: ข้อมูลการเปลี่ยนป้ายบันทึกจากแอปเช็คราคา ณ เวลาที่พิมพ์${left.length ? ' · รายการที่ยังไม่เปลี่ยนแสดงในหน้าถัดไป' : ' · เปลี่ยนป้ายครบทุกรายการแล้ว'}</footer></section>`;
+  const th = '<colgroup><col style="width:15%"><col><col style="width:13%"><col style="width:13%"><col style="width:12%"><col style="width:5%"></colgroup><thead><tr><th class="r-l">ART.NO</th><th class="r-l">สินค้า</th><th>เดิม</th><th>ใหม่</th><th>ผลต่าง</th><th>✓</th></tr></thead>';
+  const trs = c => c.map(r => r.g ? `<tr class="r-dg"><td colspan="6">${di(r.g)[0]} ${esc(r.g)} · ${esc(di(r.g)[1])}</td></tr>`
+    : `<tr><td class="r-l"><b>${esc(r.art)}</b></td><td class="r-l">${esc(r.desc)}${abn(r) ? ' ⚠' : ''}</td><td>${fmt(r.o)}</td><td class="r-${r.dir}"><b>${fmt(r.n)}</b></td><td class="r-${r.dir}">${r.dir === 'U' ? '+' : '−'}${fmt(Math.abs(r.n - r.o))}</td><td><span class="r-box"></span></td></tr>`).join('');
+  listPages.forEach((pc, i) => { h += `<section class="r-rp">${head(`รายการที่ยังไม่เปลี่ยน (${nf(left.length)})`, i + 2)}<div class="r-two">${pc.map(c => `<table class="r-pl">${th}<tbody>${trs(c)}</tbody></table>`).join('')}</div></section>` });
+  $('#report').innerHTML = h;
+  return `รายงานเปลี่ยนป้าย_${store}_${d.day}`;
+}
+$('#exportPdf').addEventListener('click', async () => {
+  const name = buildReport(); if (!name) { alert('ยังไม่มีข้อมูลใบปรับราคา'); return }
+  const t = document.title; document.title = name;
+  try { await document.fonts.ready } catch (e) {}
+  setTimeout(() => { window.print(); setTimeout(() => { document.title = t }, 500) }, 50);
+});
+
 // ---------- เริ่ม ----------
 banner(null);
 liveLine();
