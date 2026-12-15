@@ -52,9 +52,18 @@ async function listFiles() {
     const d = new Date(now); d.setDate(now.getDate() - i);
     const ds = String(d.getDate()).padStart(2, '0') + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + d.getFullYear();
     const name = (CFG.PDF_PREFIX || 'Pricing_Store025_') + ds + '.pdf', url = folder + '/' + encodeURIComponent(name);
-    try { const r = await fetch(url, { method: 'HEAD', cache: 'no-cache' }); if (r.ok) out.push({ name, url, id: r.headers.get('etag') || r.headers.get('last-modified') || name }) } catch (e) {}
+    try { const r = await fetch(url, { method: 'HEAD', cache: 'no-cache' }); if (r.ok) { const size = +r.headers.get('content-length') || 0; out.push({ name, size, id: size ? 'len:' + size : (r.headers.get('etag') || name), url: url + (size ? '?v=s' + size : '') }) } } catch (e) {}
   }
   return out;
+}
+// ไฟล์เดิมหรือไม่: GitHub API ให้ sha, ทางสำรองให้แค่ขนาดไฟล์ — เทียบให้ถูกทั้งสองทาง ไม่ต้องอ่านไฟล์ใหม่ทุกครั้งที่สลับทาง
+const isSha = id => /^[0-9a-f]{40}$/.test(String(id || ''));
+function sameFile(o, f) {
+  if (!o || o.pv !== PV || o.fileId === 'stale') return false;
+  if (o.fileId === f.id) return true;
+  if (isSha(f.id) && isSha(o.fileId)) return false;                  // GitHub บอกว่าไฟล์ถูกแก้จริง
+  if (f.size && o.size) return f.size === o.size;                    // ข้ามทาง: ดูจากขนาดไฟล์
+  return !isSha(f.id);                                               // ทางสำรองไม่รู้ขนาด: ใช้ของเดิมไปก่อน
 }
 let loading = false;
 async function loadFiles() {
@@ -64,20 +73,21 @@ async function loadFiles() {
     const per = new Map(); for (const f of files) per.set(f.day, f);
     const want = [...per.values()].sort((a, b) => dnum(b.day).localeCompare(dnum(a.day))).slice(0, CFG.MANAGER_DAYS);
     // อ่านเฉพาะใบล่าสุดก่อน (เร็ว) ใบเก่ากว่าค่อยอ่านเมื่อเลือกดู
-    const need = want.filter((f, i) => { const o = DAYS.get(f.day); return (i === 0 || f.day === day) && (!o || o.fileId !== f.id || o.pv !== PV) });
+    const need = want.filter((f, i) => { const o = DAYS.get(f.day); return (i === 0 || f.day === day) && !sameFile(o, f) });
     for (const f of need) await readFile(f);
     filesKnown = want; const before = day; fillDays(); if (day !== before) pull();
   } catch (e) { console.error(e); banner('ดึงไฟล์ PDF ไม่สำเร็จ — ใช้ข้อมูลที่มีในเครื่อง', true) }
   finally { loading = false }
 }
 let filesKnown = [];
+const narrow = () => matchMedia('(max-width:640px)').matches;
 async function readFile(f) {
   banner(`กำลังอ่าน ${f.name}`, false, 0);
   const res = await fetch(f.url, { cache: 'no-store' }); if (!res.ok) { banner(`${f.name} ยังเปิดไม่ได้ — รอเว็บอัปเดต 1–2 นาที`, true); return }
   const buf = await res.arrayBuffer(), got = buf.byteLength;
   const p = await parsePdf(buf, x => banner(`กำลังอ่าน ${f.name}`, false, x));
   if (!p.day || !p.rows.length) { banner(`${f.name}: ไม่พบรายการราคา`, true); return }
-  const o = { day: p.day, store: p.store, summary: p.summary, rows: p.rows, ok: verify(p), fileId: f.size && got !== f.size ? 'stale' : f.id, name: f.name, pv: PV };
+  const o = { day: p.day, store: p.store, summary: p.summary, rows: p.rows, ok: verify(p), fileId: f.size && got !== f.size ? 'stale' : f.id, size: got, name: f.name, pv: PV };
   DAYS.set(o.day, o); dbPut(o); banner(null);
 }
 function fillDays() {
@@ -108,7 +118,7 @@ async function pull() {
 function liveLine() {
   const on = lastOk && Date.now() - lastOk < 70e3;
   $('#live').classList.toggle('off', !on);
-  $('#liveT').textContent = !CFG.CHECK_SHEET_URL ? 'ยังไม่ได้ตั้งค่า Google Sheet' : on ? `สด · อัปเดต ${hms(lastOk)}` : lastOk ? `ขาดการเชื่อมต่อ · ข้อมูลเมื่อ ${hm(lastOk)}` : 'กำลังเชื่อมต่อ…';
+  $('#liveT').textContent = !CFG.CHECK_SHEET_URL ? 'ยังไม่ได้ตั้งค่า Google Sheet' : on ? (narrow() ? `สด ${hms(lastOk)}` : `สด · อัปเดต ${hms(lastOk)}`) : lastOk ? (narrow() ? `ขาดการเชื่อมต่อ ${hm(lastOk)}` : `ขาดการเชื่อมต่อ · ข้อมูลเมื่อ ${hm(lastOk)}`) : 'กำลังเชื่อมต่อ…';
 }
 
 // ---------- แสดงผล ----------
