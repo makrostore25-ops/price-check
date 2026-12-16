@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ประวัติการปรับราคา · เช็คราคา</title>
+<meta name="theme-color" content="#2a0f3d">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--plum:#2a0f3d;--brass:#f2b84b;--bg:#f6efe2;--card:#fffaf0;--ink:#21102e;--mute:#6e5a73;--line:#ead8b8;--up:#b81f35;--dn:#0b6f7a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Noto Sans Thai",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+header{background:var(--plum);color:#f7ecd6;padding:14px 28px;display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font:700 22px Prompt,sans-serif;color:var(--brass)}
+header #sub{font-size:13px;opacity:.85}
+header .sp{flex:1}
+#st{font-size:13px;opacity:.85}
+.hb{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(242,184,75,.55);background:transparent;color:#f7ecd6;border-radius:10px;padding:7px 12px;cursor:pointer;font-weight:600;text-decoration:none;font-size:14px}
+.hb svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.hb:hover{background:rgba(255,255,255,.08)}
+.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+main{display:grid;grid-template-columns:minmax(560px,1.05fr) minmax(480px,1fr);gap:20px;padding:20px 28px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.left{display:flex;flex-direction:column;height:calc(100vh - 110px);position:sticky;top:86px}
+.tools{padding:14px;display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--line)}
+.tools input{flex:1 1 260px;height:40px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:#fff}
+.tools select{height:40px;border:1.5px solid var(--line);border-radius:10px;padding:0 8px;background:#fff}
+.tools .row{display:flex;gap:8px;align-items:center;width:100%}
+#cnt{font-size:13px;color:var(--mute);margin-right:auto}
+.tbtn{height:34px;border:1.5px solid var(--line);border-radius:9px;background:#fff;padding:0 12px;cursor:pointer;font-size:13.5px;font-weight:600}
+.scroll{overflow:auto;flex:1}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:#f3e8d3;font-size:12.5px;font-weight:600;color:var(--mute);text-align:left;padding:8px 10px;z-index:1}
+td{padding:7px 10px;border-bottom:1px solid #f0e4cc;font-size:14px;white-space:nowrap}
+#tb tr{cursor:pointer}#tb tr:hover td{background:#fbf3e3}#tb tr.on td{background:#f6e4bf}
+td.d{white-space:normal;max-width:330px}td.m{font-weight:700;font-variant-numeric:tabular-nums}
+.r{text-align:right;font-variant-numeric:tabular-nums}.c{text-align:center}
+s{color:var(--mute)}.U{color:var(--up)}.D{color:var(--dn)}.w{color:#a3640b;font-weight:700}
+.dv{font-size:12px;font-weight:700;background:#efe3f3;color:#4a2470;border-radius:6px;padding:1px 6px}
+.more,.none{text-align:center;padding:14px;color:var(--mute)}.more button{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:6px 14px;cursor:pointer}
+#detail{padding:20px;min-height:400px}
+.empty{color:var(--mute);text-align:center;padding:80px 20px}.empty b{display:block;font:700 20px Prompt,sans-serif;color:var(--ink);margin-bottom:6px}
+.dh h2{margin:0;font:700 24px Prompt,sans-serif;line-height:1.3}.meta{color:var(--mute);font-size:14px;margin-top:2px}
+.kp{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:10px;margin-top:14px}
+.k{border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;background:#fff}
+.k span{font-size:12.5px;color:var(--mute)}.k b{font:700 24px Prompt,sans-serif;line-height:1.3}.k small{font-size:12.5px;color:var(--mute)}
+.k.big{background:var(--plum);border:0;color:#f7ecd6}.k.big span,.k.big small{color:#d9c7e0}.k.big b{font-size:36px}
+.k.big.U b{color:#ff7a90}.k.big.D b{color:#7fd6c6}
+.chart{margin-top:14px;border:1px solid var(--line);border-radius:14px;background:#fffdf7;padding:10px 12px 4px}
+.chart .h{display:flex;justify-content:space-between;align-items:baseline}.chart .h b{font:700 16px Prompt,sans-serif}.chart .h span{font-size:12.5px;color:var(--mute)}
+.fig{height:330px}.fig svg{width:100%;height:100%;display:block}
+.ht{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ht th{position:static}
+@media(max-width:1100px){main{grid-template-columns:1fr}.left{position:static;height:auto;max-height:70vh}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>ประวัติการปรับราคา</h1><div id="sub">กำลังโหลด…</div></div>
+  <div class="sp"></div>
+  <span id="st"></span>
+  <button class="hb" id="refresh" title="ดึงไฟล์ใหม่"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>รีเฟรช</button>
+  <a class="hb" href="manager.html">หน้าผู้จัดการ</a>
+</header>
+<main>
+  <section class="panel left">
+    <div class="tools">
+      <input id="q" type="search" placeholder="ค้นหา ART.NO หรือชื่อสินค้า (Enter = เปิดรายการแรก)" autofocus>
+      <select id="fDiv" aria-label="แผนก"><option value="">ทุกแผนก</option></select>
+      <select id="fDir" aria-label="ทิศทางล่าสุด"><option value="">ขึ้นและลง</option><option value="U">▲ ขึ้น</option><option value="D">▼ ลง</option></select>
+      <select id="fWhen" aria-label="เงื่อนไข"><option value="all">ทุกรายการที่เคยปรับ</option><option value="today">ปรับในใบล่าสุด</option><option value="multi">ปรับมากกว่า 1 ครั้ง</option><option value="abn">มีครั้งที่ผิดปกติ ⚠</option></select>
+      <select id="fSort" aria-label="เรียง"><option value="recent">เรียง: ปรับล่าสุด</option><option value="count">เรียง: ปรับบ่อยสุด</option><option value="pct">เรียง: % เปลี่ยนมากสุด</option><option value="art">เรียง: ART.NO</option></select>
+      <div class="row"><span id="cnt"></span><button class="tbtn" id="csv">⬇ ดาวน์โหลด CSV</button></div>
+    </div>
+    <div class="scroll"><table><thead><tr><th>ART.NO</th><th>สินค้า</th><th>แผนก</th><th class="c">ครั้ง</th><th class="r">ปรับล่าสุด</th><th class="r">เดิม</th><th class="r">ใหม่</th><th class="r">%</th></tr></thead><tbody id="tb"></tbody></table></div>
+  </section>
+  <section class="panel" id="detail"><div class="empty"><b>เลือกสินค้าทางซ้าย</b>เพื่อดูกราฟและประวัติการปรับราคา · ใช้ลูกศร ↑ ↓ เลื่อนดูทีละรายการได้</div></section>
+</main>
+<script src="config.js"></script>
+<script src="vendor/pdf.min.js"></script>
+<script src="parser.js"></script>
+<script src="tone-ctx.js"></script>
+<script src="history.js"></script>
+</body>
+</html>

@@ -333,7 +333,7 @@ function subLine() {
 
 // ---------- list mode ----------
 const st = { pending: true, abn: false, div: '', q: '', lim: 120 };
-let mode = params.get('mode') || LS.get('pc-mode', 'list');
+let mode = ['scan', 'list'].includes(params.get('mode')) ? params.get('mode') : LS.get('pc-mode', 'list');
 function rowsToday() { return latest ? latest.rows.filter(r => r.dir !== 'S') : [] }
 function filtered() {
   const q = st.q.trim().toLowerCase();
