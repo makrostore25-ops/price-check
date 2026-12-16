@@ -177,8 +177,9 @@ function indexProducts(obj) {
   byBarcode.clear(); master.clear();
   for (const [bc, art, descr, dept] of obj.items || []) {
     const a = +String(art).replace(/\D/g, ''); if (!a) continue;
-    if (!master.has(a)) master.set(a, { d: String(descr || ''), dept: String(dept || '') });
+    if (!master.has(a)) master.set(a, { d: String(descr || ''), dept: String(dept || ''), bc: '' });
     if (!bc) continue;
+    const mm = master.get(a); if (!mm.bc) mm.bc = String(bc).trim();
     const k = strip0(String(bc).trim()), arr = byBarcode.get(k);
     if (!arr) byBarcode.set(k, [a]); else if (!arr.includes(a)) arr.push(a);
   }
@@ -418,7 +419,7 @@ function renderScan() {
       box.innerHTML = `<div class="rcard"><div class="rhead ${on ? 'done' : 'need'}">${on ? '✓ เปลี่ยนป้ายแล้ว' : `ต้องเปลี่ยนป้าย · ราคา${up ? 'ขึ้น' : 'ลง'}`}${abn(r) ? ' · ⚠' : ''}</div>`
         + `<div class="rbody"><span class="n">${esc(r.desc)}</span><span class="m">ART.NO ${r.art} · ${esc(r.div)} · Stock ${r.st.toLocaleString()}${current.code ? '<br>สแกน ' + esc(current.code) : ''}</span>`
         + `<div class="rprice"><div><span class="m">ราคาใหม่</span><div class="now" style="color:${c}">${fmt(r.n)}</div></div><div class="old"><s>${fmt(r.o)}</s><span style="color:${c}">${up ? '▲ +' : '▼ −'}${fmt(Math.abs(d))}</span></div></div></div></div>`
-        + `<div class="acts"><button class="btn pri${on ? ' undo' : ''}" id="doneBtn">${on ? 'ยกเลิกติ๊ก' : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:26px;height:26px;stroke-width:2.8"><path d="M5 12l5 5L20 7"/></svg>เปลี่ยนแล้ว'}</button><button class="btn" id="skipBtn">${on ? 'ถัดไป' : 'ข้าม'}</button></div>`;
+        + `<div class="acts"><button class="btn pri${on ? ' undo' : ''}" id="doneBtn">${on ? 'ยกเลิกติ๊ก' : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:26px;height:26px;stroke-width:2.8"><path d="M5 12l5 5L20 7"/></svg>เปลี่ยนแล้ว'}</button><button class="btn" id="skipBtn">${on ? 'ถัดไป' : 'ข้าม'}</button></div>` + tagBtn(r.art, 'sTag');
     }
   }
   $('#recent').innerHTML = recent.length ? recent.map(x => {
@@ -434,6 +435,7 @@ function isRescan(art) { const ok = art && lastScan.art === art && Date.now() - 
 function doScan(code) {
   const res = lookup(code);
   if (!res) { toast('ไม่พบข้อมูล'); return }
+  if (res.art) lastCode = { art: res.art, code: String(code).replace(/\D/g, '') };
   const again = isRescan(res.art);
   if (again && current && current.r && res.r && current.art === res.art && res.r.dir !== 'S' && !checked.has(key(res.r))) {
     setCheck(key(res.r), true); if (navigator.vibrate) navigator.vibrate(40);
@@ -491,6 +493,71 @@ let qt; $('#q').addEventListener('input', e => { if (mode === 'scan') return; cl
 $('#modeBtn').addEventListener('click', () => { mode = mode === 'scan' ? 'list' : 'scan'; LS.set('pc-mode', mode); current = null; $('#q').value = ''; st.q = ''; render(); refocus() });
 $('#syncBtn').addEventListener('click', () => sync(true));
 
+
+// ---------- ขอป้ายราคา: ส่งเข้าเว็บขอป้าย (price-tag) ชีตเดียวกัน ----------
+const TAG_URL = CFG.TAG_SHEET_URL || CFG.PRODUCTS_SHEET_URL || '';
+const TAG_BRANCH = CFG.TAG_BRANCH || 'สาขาสุพรรณบุรี';
+const TAG_SECTION = { 'F&V': 'FRUIT & VEGETABLES', FV: 'FRUIT & VEGETABLES', BUT: 'BUTCHERY', FISH: 'FISH', BK: 'BAKERY', FZ: 'FROZEN', DF1: 'DRY FOOD 1', DF2: 'DRY FOOD 2', NF1: 'NON FOOD 1', NF2: 'NON FOOD 2' };
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` };
+let lastCode = { art: null, code: '' };
+let tagOut = LS.get('pc-tag-outbox', []), tagReq = LS.get('pc-tag-req', {}), tagSending = false;
+if (tagReq.day !== todayKey()) tagReq = { day: todayKey(), items: {} };
+function tagBtn(art, id) {
+  if (!TAG_URL) return '';
+  const q = tagReq.items[art];
+  return `<button class="btn tagbtn${q ? ' sent' : ''}" id="${id}" data-a="${art}">🏷️ ${q ? `ขอป้ายแล้ว ${q.map(x => x[0] + '×' + x[1]).join(', ')} · ขอเพิ่ม` : 'ขอป้ายราคา'}</button>`;
+}
+let tagArt = null, tagQty = 1, tagSize = LS.get('pc-tag-size', 'A4');
+function openTag(art) {
+  if (!staff) { askName(); return }
+  tagArt = art; tagQty = 1;
+  const r = latest && latest.rows.find(x => x.art === art && x.dir !== 'S') || (byArt.get(art) || []).slice(-1)[0], m = master.get(art);
+  $('#tagName').textContent = (m && m.d) || (r && r.desc) || 'ART.NO ' + art;
+  $('#tagMeta').textContent = `ART.NO ${art}` + (r ? ` · ราคาใหม่ ${fmt(r.n)}` : '');
+  tagPaint(); $('#tagDlg').showModal();
+}
+function tagPaint() {
+  $('#tagDlg').querySelectorAll('[data-size]').forEach(b => b.setAttribute('aria-pressed', b.dataset.size === tagSize));
+  $('#tagQty').textContent = tagQty;
+}
+$('#tagDlg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.size) { tagSize = b.dataset.size; LS.set('pc-tag-size', tagSize) }
+  else if (b.id === 'tagMinus') tagQty = Math.max(1, tagQty - 1);
+  else if (b.id === 'tagPlus') tagQty = Math.min(99, tagQty + 1);
+  else if (b.id === 'tagCancel') { $('#tagDlg').close(); refocusAny(); return }
+  else if (b.id === 'tagSend') { sendTag(); return }
+  tagPaint();
+});
+function sendTag() {
+  const art = tagArt, m = master.get(art) || {}, r = latest && latest.rows.find(x => x.art === art) || (byArt.get(art) || []).slice(-1)[0];
+  const code = lastCode.art === art && lastCode.code.length >= 8 ? lastCode.code : (m.bc || String(art));
+  const sec = r ? TAG_SECTION[String(r.div).replace(/^\d+\./, '').toUpperCase()] || '' : '';
+  tagOut.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), barcode: code, artNo: String(art), descr: m.d || (r && r.desc) || '', dept: m.dept || '',
+    size: tagSize, qty: tagQty, staff, section: sec, scannedAt: new Date().toISOString() });
+  LS.set('pc-tag-outbox', tagOut);
+  (tagReq.items[art] = tagReq.items[art] || []).push([tagSize, tagQty]); LS.set('pc-tag-req', tagReq);
+  $('#tagDlg').close(); toast(`ส่งขอป้ายแล้ว ${tagSize}×${tagQty}`);
+  if (navigator.vibrate) navigator.vibrate(40);
+  if (!$('#detail').hidden && detailArt === art) openDetail(art); else if (mode === 'scan') renderScan();
+  refocusAny(); flushTag();
+}
+function refocusAny() { if (!$('#detail').hidden && typeof focusDetail === 'function') focusDetail(); else refocus() }
+async function flushTag() {
+  if (tagSending || !tagOut.length || !TAG_URL) return;
+  tagSending = true; const batch = tagOut.slice(0, 50); let ok = false;
+  try {
+    const since = new Date(); since.setHours(0, 0, 0, 0);
+    const res = await fetch(TAG_URL, { method: 'POST', body: JSON.stringify({ action: 'scan', branch: TAG_BRANCH, since: since.toISOString(), device: 'price-check · ' + navigator.userAgent.slice(0, 80), items: batch }) });
+    const j = await res.json(); if (!j.ok) throw new Error(j.error || 'fail');
+    const ids = new Set(batch.map(x => x.id)); tagOut = tagOut.filter(x => !ids.has(x.id)); LS.set('pc-tag-outbox', tagOut); ok = true;
+  } catch (e) { }
+  tagSending = false;
+  if (tagOut.length) setTimeout(flushTag, ok ? 300 : 15000);
+}
+window.addEventListener('online', flushTag); setTimeout(flushTag, 3000);
+document.addEventListener('click', e => { const b = e.target.closest('#dTag,#sTag'); if (b) { e.stopPropagation(); openTag(+b.dataset.a) } }, true);
+
 // ---------- detail ----------
 let detailArt = null;
 function openDetail(art, note) {
@@ -505,6 +572,7 @@ function openDetail(art, note) {
     + `<span class="now ${r.dir}">${fmt(r.n)}</span><span class="old r">${fmt(r.o)}</span>`
     + `<span class="chg ${r.dir}">${r.dir === 'S' ? 'ราคาไม่เปลี่ยน' : `${D ? '▼ ลด' : '▲ เพิ่ม'} ${fmt(Math.abs(d))} บาท (${pct(r) > 0 ? '+' : '−'}${Math.abs(pct(r)).toFixed(1)}%)`}</span><span class="warn r">${abn(r) ? '⚠ ผิดปกติ' : ''}</span></section>`
     + (isToday ? `<button class="btn pri${on ? ' undo' : ''}" id="dDone">${on ? '✓ เปลี่ยนป้ายแล้ว' + (who.get(key(r)) ? ' โดย ' + esc(who.get(key(r))) : '') + ' · กดเพื่อยกเลิก' : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;stroke-width:2.6"><path d="M5 12l5 5L20 7"/></svg>เปลี่ยนป้ายแล้ว'}</button>` : `<p class="note">ไม่อยู่ในใบปรับราคาวันนี้ · ปรับล่าสุด ${dayLbl(r.day)}</p>`)
+    + tagBtn(r.art, 'dTag')
     + `<section class="chart"><div class="h"><b>ประวัติราคา</b><span>ปรับ ${ch.length} ครั้งใน ${DAYS.size} วันที่มีไฟล์</span></div><div class="fig" id="fig"><svg id="pc" role="img" aria-label="กราฟประวัติราคา"></svg></div></section>`
     + `<section class="hist">${ch.slice().reverse().map(x => `<div><span>${dayLbl(x.day)} <small>${esc(x.t.slice(0, 5))}</small></span><s>${fmt(x.o)}</s><b class="${x.dir === 'U' ? 'up' : 'dn'}">${x.dir === 'U' ? '▲' : '▼'} ${fmt(x.n)}</b></div>`).join('')}</section>`;
   $('#detail').hidden = false; $('#detail').scrollTop = 0;
@@ -521,6 +589,7 @@ $('#dScanForm').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#dq').value.trim(); $('#dq').value = ''; if (!v) return;
   const res = lookup(v);
+  if (res && res.art) lastCode = { art: res.art, code: v.replace(/\D/g, '') };
   const plain = (head, title, sub) => { detailArt = null; $('#dbody').innerHTML = `<div class="rcard"><div class="rhead none">${esc(head)}</div><div class="rbody"><span class="n">${esc(title)}</span><span class="m">${esc(sub)}</span></div></div>`; focusDetail() };
   if (!res || !res.art) { if (navigator.vibrate) navigator.vibrate(300); plain('ไม่รู้จักบาร์โค้ดนี้', v.replace(/\D/g, ''), prodInfo.count ? 'ไม่พบในฐานข้อมูลสินค้า ลองพิมพ์ ART.NO แทน' : 'ยังโหลดฐานข้อมูลสินค้าไม่ได้ ลองพิมพ์ ART.NO แทน'); return }
   const m = master.get(res.art), name = res.r ? res.r.desc : m ? m.d : 'ART.NO ' + res.art;

@@ -161,3 +161,16 @@ main{padding:0 14px 28px}
 .toast.on{opacity:1}
 @media(min-width:720px){main,.banner{max-width:720px;margin-left:auto;margin-right:auto}.top>*{max-width:692px;width:100%;margin:0 auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ขอป้ายราคา */
+.tagbtn{width:100%;margin-top:8px;min-height:48px;background:#fff;border:1.5px solid #0a4f47;color:#0a4f47;font-weight:600}
+.tagbtn.sent{background:#e6f3f1;border-style:dashed}
+.tag-dlg .tl{font-size:13px;font-weight:600;color:var(--mute);margin:10px 0 6px}
+.tag-dlg .tsz{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tag-dlg .tsz button{min-height:52px;border-radius:12px;border:2px solid var(--line);background:#fff;font:700 18px Prompt,sans-serif;color:var(--ink);cursor:pointer}
+.tag-dlg .tsz button[aria-pressed=true]{background:#0a4f47;border-color:#0a4f47;color:#fff}
+.tag-dlg .tqty{display:flex;align-items:center;justify-content:center;gap:18px}
+.tag-dlg .tqty button{width:56px;height:52px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:26px;cursor:pointer;color:var(--ink)}
+.tag-dlg .tqty b{font:700 30px Prompt,sans-serif;min-width:48px;text-align:center}
+.tag-dlg .tact{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:16px}
+.tag-dlg .tact .btn{min-height:52px}
