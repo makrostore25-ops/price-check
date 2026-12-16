@@ -90,7 +90,7 @@ async function listFiles() {
   // 1) ถาม GitHub ว่ามีไฟล์อะไรในโฟลเดอร์ pdf (ได้ชื่อไฟล์และ sha ที่เปลี่ยนเมื่อไฟล์ถูกแก้)
   if (gh) try {
     const res = await fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/${folder}?ref=${encodeURIComponent(CFG.BRANCH || 'main')}`, { cache: 'no-cache' });
-    if (res.ok) return (await res.json()).filter(f => f.type === 'file' && /\.pdf$/i.test(f.name)).map(f => ({ name: f.name, id: f.sha, size: f.size, url: folder + '/' + encodeURIComponent(f.name) + '?v=' + f.sha.slice(0, 12) }));
+    if (res.ok) { const l = (await res.json()).filter(f => f.type === 'file' && /\.pdf$/i.test(f.name)).map(f => ({ name: f.name, id: f.sha, size: f.size, url: folder + '/' + encodeURIComponent(f.name) + '?v=' + f.sha.slice(0, 12) })); l.full = true; return l }
   } catch (e) {}
   // 2) สำรอง (เช่น GitHub จำกัดจำนวนครั้ง): ลองหาไฟล์ตามชื่อมาตรฐานย้อนหลังทีละวัน
   const out = [], now = new Date();
@@ -114,12 +114,14 @@ function sameFile(o, f) {
   if (f.size && o.size) return f.size === o.size;                    // ข้ามทาง: ดูจากขนาดไฟล์
   return !isSha(f.id);                                               // ทางสำรองไม่รู้ขนาด: ใช้ของเดิมไปก่อน
 }
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist() } catch (e) {} // ขอให้เบราว์เซอร์ไม่ลบข้อมูลเองตอนเครื่องเต็ม
 async function sync(manual) {
   if (syncing) return;
   if (!configured) { showLocal(); return }
   syncing = true; $('#syncBtn').classList.add('spin');
   try {
-    const files = (await listFiles()).map(f => ({ ...f, day: nameDay(f.name) })).filter(f => f.day);
+    const listed = await listFiles(), full = !!listed.full;
+    const files = listed.map(f => ({ ...f, day: nameDay(f.name) })).filter(f => f.day);
     const per = new Map(); for (const f of files) per.set(f.day, f);
     const want = [...per.values()].sort((a, b) => dnum(b.day).localeCompare(dnum(a.day))).slice(0, CFG.KEEP_DAYS);
     const todo = want.filter(f => { const o = DAYS.get(f.day); if (sameFile(o, f)) { if (o.fileId !== f.id && !isSha(o.fileId)) { o.fileId = f.id; dbPut(o) } return false } return true });
@@ -135,8 +137,10 @@ async function sync(manual) {
       const stale = !!f.size && got !== f.size;
       const o = { day: p.day, store: p.store, summary: p.summary, rows: p.rows, ok: verify(p), fileId: stale ? 'stale' : f.id, size: got, name: f.name, pv: PV };
       DAYS.set(o.day, o); dbPut(o); if (stale) fail++;
+      rebuild(); // ใช้งานได้ทันทีหลังอ่านไฟล์ล่าสุดเสร็จ ไม่ต้องรอครบทุกไฟล์
     }
-    if (want.length) { const keep = new Set(want.map(f => f.day)); for (const d of [...DAYS.keys()]) if (!keep.has(d)) { DAYS.delete(d); dbDel(d) } }
+    // ลบวันเก่าเฉพาะเมื่อได้รายชื่อไฟล์ครบจาก GitHub (ทางสำรองอาจหาไม่ครบเพราะเน็ตสะดุด → ห้ามลบ ไม่งั้นต้องโหลดใหม่)
+    if (want.length && full) { const keep = new Set(want.map(f => f.day)); for (const d of [...DAYS.keys()]) if (!keep.has(d)) { DAYS.delete(d); dbDel(d) } }
     LS.set('pc-synced', Date.now());
     banner(fail ? `มี ${fail} ไฟล์ที่เพิ่งอัปและเว็บยังไม่พร้อม — รอ 1–2 นาทีแล้วกดรีเฟรช` : null); rebuild();
     if (manual && !fail) toast(todo.length ? `อัปเดตแล้ว ${todo.length} ไฟล์` : 'ข้อมูลล่าสุดแล้ว');
@@ -649,16 +653,25 @@ function drawChart(rs) {
   g += `<path d="${d} L${W - R} ${H - B} L${pts[0][0]} ${H - B} Z" fill="url(#ga)"/><path d="${d}" fill="none" stroke="#21102e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
   // ป้ายราคา: ขึ้น = เหนือจุด, ลง = ใต้จุด; วัดความกว้างจริงของตัวหนังสือ แล้วข้ามป้ายที่จะทับกัน
   const mc = drawChart.c || (drawChart.c = document.createElement('canvas').getContext('2d')); mc.font = '700 12px Prompt,sans-serif';
-  const lane = { U: [], D: [] }, free = (L, a, b) => L.every(([p, q]) => b + 4 <= p || a >= q + 4);
-  let prev = first.o; const labels = [];
+  // วางป้ายราคา: เช็คชนกันทั้งแนวนอนและแนวตั้ง (ป้ายคนละระดับราคาไม่ถือว่าชน), ใบล่าสุดได้ที่ก่อน,
+  // ที่ชอบ = ขึ้นอยู่เหนือจุด ลงอยู่ใต้จุด ถ้าชนลองอีกฝั่ง ชนทั้งสองฝั่งค่อยข้าม
+  const boxes = [], hit = (a) => boxes.some(b => a.x < b.x + b.w + 3 && b.x < a.x + a.w + 3 && a.y < b.y + b.h + 2 && b.y < a.y + a.h + 2);
+  let prev = first.o; const cp = [], labels = [], shown = new Set();
   for (const r of ch) {
     const x = X(ix.get(r.day)), up = r.dir === 'U', c = up ? '#d7263d' : '#0f8b99', y = Y(r.n), yo = Y(r.o), gap = Math.abs(r.o - prev) > 1e-9; prev = r.n;
     if (gap) g += `<line x1="${x}" x2="${x}" y1="${yo}" y2="${y}" stroke="${c}" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/><circle cx="${x}" cy="${yo}" r="3.5" fill="#fffaf0" stroke="${c}" stroke-width="1.5"/>`;
     g += `<circle cx="${x}" cy="${y}" r="6.5" fill="${c}" stroke="#fffaf0" stroke-width="2.5"/>`;
+    cp.push({ r, x, y, up }); boxes.push({ x: x - 7, y: y - 7, w: 14, h: 14 });
+  }
+  for (const { r, x, y, up } of cp.slice().reverse()) {
     const t = `${up ? '▲' : '▼'} ${fmt(r.n)}`, w = Math.ceil(mc.measureText(t).width) + 18;
-    const bx = Math.min(Math.max(x - w / 2, 2), W - w - 2), L = lane[r.dir];
-    if (!free(L, bx, bx + w)) continue;
-    L.push([bx, bx + w]); labels.push(`<rect x="${bx}" y="${up ? y - 32 : y + 12}" width="${w}" height="20" rx="10" fill="${up ? '#b81f35' : '#0b6f7a'}"/><text x="${bx + w / 2}" y="${(up ? y - 32 : y + 12) + 14}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Prompt,sans-serif">${t}</text>`);
+    const bx = Math.min(Math.max(x - w / 2, 2), W - w - 2);
+    const above = { x: bx, y: y - 32, w, h: 20 }, below = { x: bx, y: y + 12, w, h: 20 };
+    const ok = q => q.y >= 2 && q.y + q.h <= H - DB + 6 && !hit(q);
+    // ราคาเดียวกับป้ายที่แสดงไปแล้ว: ใช้แค่ฝั่งปกติ ไม่ย้ายฝั่ง (กันป้ายซ้ำรก)
+    const key2 = r.dir + r.n, q = (shown.has(key2) ? [up ? above : below] : [up ? above : below, up ? below : above]).find(ok); if (!q) continue;
+    boxes.push(q); shown.add(key2);
+    labels.push(`<rect x="${q.x}" y="${q.y}" width="${w}" height="20" rx="10" fill="${up ? '#b81f35' : '#0b6f7a'}"/><text x="${q.x + w / 2}" y="${q.y + 14}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Prompt,sans-serif">${t}</text>`);
   }
   g += labels.join('');
   s.innerHTML = g;
