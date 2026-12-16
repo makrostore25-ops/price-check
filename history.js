@@ -181,7 +181,7 @@ function rebuild() {
   const divs = [...new Set(items.map(x => x.div))].sort((a, b) => parseInt(a) - parseInt(b));
   const cur = $('#fDiv').value; $('#fDiv').innerHTML = '<option value="">ทุกแผนก</option>' + divs.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join(''); $('#fDiv').value = cur;
   const store = days.length ? DAYS.get(last).store : '';
-  $('#sub').textContent = days.length ? `สาขา ${store} · ใบปรับราคาวันที่ ${dayLbl(last)} ${last.slice(6)} · กราฟย้อนหลัง ${days.length} ใบ (${dayLbl(days[0])} – ${dayLbl(last)})` : 'ยังไม่มีข้อมูล';
+  $('#sub').textContent = days.length ? `สาขา ${store} · ข้อมูลปรับราคาวันที่ ${dayLbl(last)} ${last.slice(6)} · กราฟย้อนหลัง ${days.length} วัน (${dayLbl(days[0])} – ${dayLbl(last)})` : 'ยังไม่มีข้อมูล';
   renderList(); if (sel) show(sel);
 }
 function filtered() {
@@ -195,7 +195,7 @@ function filtered() {
   return rs.sort(S[F.sort]);
 }
 function renderList() {
-  const rs = filtered(); $('#cnt').textContent = F.other ? `ไม่อยู่ในใบล่าสุด · พบในใบก่อนหน้า ${rs.length.toLocaleString()} รายการ` : `${rs.length.toLocaleString()} รายการในใบล่าสุด`;
+  const rs = filtered(); $('#cnt').textContent = F.other ? `ไม่ได้ปรับวันล่าสุด · พบในวันก่อนหน้า ${rs.length.toLocaleString()} รายการ` : `${rs.length.toLocaleString()} รายการที่ปรับราคาวันล่าสุด`;
   $('#tb').innerHTML = rs.slice(0, F.lim).map(x => {
     const L = x.L, p = pct(L);
     return `<tr data-a="${x.art}" class="${sel === x.art ? 'on' : ''}"><td class="m">${x.art}</td><td class="d">${esc(x.desc)}${x.abn ? ' <span class="w" title="มีครั้งที่ปรับเกิน ±' + CFG.ABNORMAL_PCT + '%">⚠</span>' : ''}</td><td><span class="dv">${esc(divCode(x.div))}</span></td>`
@@ -209,11 +209,11 @@ function show(art, keep) {
   const L = x.L, d = L.n - L.o, p = pct(L);
   $('#detail').innerHTML = `<div class="dh"><h2>${esc(x.desc)}</h2><div class="meta">ART.NO <b>${x.art}</b> · ${esc(x.div)} · ${esc(x.grp)}</div></div>
 <div class="kp"><div class="k big ${L.dir}"><span>ราคาล่าสุด · ${dayLbl(L.day)} ${L.day.slice(6)} ${esc(L.t.slice(0, 5))} น.</span><b>${fmt(L.n)}</b><small>${L.dir === 'U' ? '▲ เพิ่ม' : '▼ ลด'} ${fmt(Math.abs(d))} บาท (${p > 0 ? '+' : '−'}${Math.abs(p).toFixed(1)}%) จาก ${fmt(L.o)}</small></div>
-<div class="k"><span>เปลี่ยนป้ายล่าสุด</span>${(w => w ? `<b class="nm">${esc(w.name)}</b><small>${tStr(w.ms)} · ใบ ${dayLbl(L.day)}</small>` : `<b class="nm no">${x.today ? 'ยังไม่เปลี่ยน' : 'ไม่มีบันทึก'}</b><small>${x.today ? 'ใบล่าสุด ' + dayLbl(L.day) : 'ใบ ' + dayLbl(L.day) + ' · ไม่พบในชีต'}</small>`)(whoOf(L))}</div>
-<div class="k"><span>ปรับในช่วงนี้</span><b>${x.n} ครั้ง</b><small>ใน ${DAYS.size} ใบที่มีไฟล์</small></div>
+<div class="k"><span>เปลี่ยนป้ายล่าสุด</span>${(w => w ? `<b class="nm">${esc(w.name)}</b><small>${tStr(w.ms)} · ราคาวันที่ ${dayLbl(L.day)}</small>` : `<b class="nm no">${x.today ? 'ยังไม่เปลี่ยน' : 'ไม่มีบันทึก'}</b><small>${x.today ? 'ปรับวันที่ ' + dayLbl(L.day) : 'ปรับวันที่ ' + dayLbl(L.day) + ' · ไม่พบในชีต'}</small>`)(whoOf(L))}</div>
+<div class="k"><span>ปรับในช่วงนี้</span><b>${x.n} ครั้ง</b><small>ในช่วง ${DAYS.size} วันที่มีข้อมูล</small></div>
 <div class="k"><span>สุทธิทั้งช่วง</span><b class="${x.net >= 0 ? 'U' : 'D'}">${x.net >= 0 ? '+' : '−'}${fmt(Math.abs(x.net))}</b><small>${fmt(x.ch[0].o)} → ${fmt(L.n)} (${x.netp >= 0 ? '+' : '−'}${Math.abs(x.netp).toFixed(1)}%)</small></div></div>
 <section class="chart"><div class="h"><b>กราฟการปรับราคา</b><span>จุดแดง = ขึ้น · จุดเขียว = ลง</span></div><div class="fig"><svg id="pc" role="img" aria-label="กราฟประวัติราคา"></svg></div></section>
-<table class="ht"><thead><tr><th>วันที่ใบ</th><th>เวลา</th><th class="r">ราคาเดิม</th><th class="r">ราคาใหม่</th><th class="r">ผลต่าง</th><th class="r">%</th><th>เปลี่ยนป้ายโดย</th></tr></thead><tbody>${x.ch.slice().reverse().map(r => `<tr><td>${dayLbl(r.day)} ${r.day.slice(6)}</td><td>${esc(r.t.slice(0, 5))}</td><td class="r"><s>${fmt(r.o)}</s></td><td class="r ${r.dir}"><b>${fmt(r.n)}</b></td><td class="r ${r.dir}">${r.dir === 'U' ? '+' : '−'}${fmt(Math.abs(r.n - r.o))}</td><td class="r ${r.dir}">${r.dir === 'U' ? '▲' : '▼'} ${Math.abs(pct(r)).toFixed(1)}%${abn(r) ? ' <span class="w" title="ผิดปกติ">⚠</span>' : ''}</td><td>${(w => w ? `<b>${esc(w.name)}</b> <small class="mu">${tStr(w.ms)}</small>` : '<span class="mu">–</span>')(whoOf(r))}</td></tr>`).join('')}</tbody></table>`;
+<table class="ht"><thead><tr><th>วันที่ปรับ</th><th>เวลา</th><th class="r">ราคาเดิม</th><th class="r">ราคาใหม่</th><th class="r">ผลต่าง</th><th class="r">%</th><th>เปลี่ยนป้ายโดย</th></tr></thead><tbody>${x.ch.slice().reverse().map(r => `<tr><td>${dayLbl(r.day)} ${r.day.slice(6)}</td><td>${esc(r.t.slice(0, 5))}</td><td class="r"><s>${fmt(r.o)}</s></td><td class="r ${r.dir}"><b>${fmt(r.n)}</b></td><td class="r ${r.dir}">${r.dir === 'U' ? '+' : '−'}${fmt(Math.abs(r.n - r.o))}</td><td class="r ${r.dir}">${r.dir === 'U' ? '▲' : '▼'} ${Math.abs(pct(r)).toFixed(1)}%${abn(r) ? ' <span class="w" title="ผิดปกติ">⚠</span>' : ''}</td><td>${(w => w ? `<b>${esc(w.name)}</b> <small class="mu">${tStr(w.ms)}</small>` : '<span class="mu">–</span>')(whoOf(r))}</td></tr>`).join('')}</tbody></table>`;
   drawChart(x.rs); requestAnimationFrame(() => drawChart());
   if (location.hash !== '#' + art) history.replaceState(null, '', '#' + art);
   if (!keep) $('#detail').scrollTop = 0;
