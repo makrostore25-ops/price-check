@@ -198,16 +198,18 @@ function renderList() {
   const rs = filtered(); $('#cnt').textContent = F.other ? `ไม่ได้ปรับวันล่าสุด · พบในวันก่อนหน้า ${rs.length.toLocaleString()} รายการ` : `${rs.length.toLocaleString()} รายการที่ปรับราคาวันล่าสุด`;
   $('#tb').innerHTML = rs.slice(0, F.lim).map(x => {
     const L = x.L, p = pct(L);
-    return `<tr data-a="${x.art}" class="${sel === x.art ? 'on' : ''}"><td class="m">${x.art}</td><td class="d">${esc(x.desc)}${x.abn ? ' <span class="w" title="มีครั้งที่ปรับเกิน ±' + CFG.ABNORMAL_PCT + '%">⚠</span>' : ''}</td><td><span class="dv">${esc(divCode(x.div))}</span></td>`
-      + `<td class="c">${x.n}</td><td class="r">${dayLbl(L.day)}</td><td class="r ${L.dir}"><b>${fmt(L.n)}</b></td><td class="r ${L.dir}">${L.dir === 'U' ? '▲' : '▼'} ${Math.abs(p).toFixed(1)}%</td><td class="wh">${(w => w ? esc(w.name) : x.today ? '<span class="no">ยังไม่เปลี่ยน</span>' : '–')(whoOf(L))}</td></tr>`;
+    return `<tr data-a="${x.art}" class="${sel === x.art ? 'on' : ''}"><td class="m">${x.art}</td><td class="d">${esc(x.desc)}${x.abn ? ' <span class="w" title="มีครั้งที่ปรับเกิน ±' + CFG.ABNORMAL_PCT + '%">⚠</span>' : ''}</td><td class="c-dv"><span class="dv">${esc(divCode(x.div))}</span></td>`
+      + `<td class="c c-n">${x.n}</td><td class="r c-day">${dayLbl(L.day)}</td><td class="r c-pr ${L.dir}"><b>${fmt(L.n)}</b></td><td class="r c-pc ${L.dir}">${L.dir === 'U' ? '▲' : '▼'} ${Math.abs(p).toFixed(1)}%</td><td class="wh">${(w => w ? esc(w.name) : x.today ? '<span class="no">ยังไม่เปลี่ยน</span>' : '–')(whoOf(L))}</td></tr>`;
   }).join('') + (rs.length > F.lim ? `<tr><td colspan="8" class="more"><button id="more">แสดงเพิ่ม (${(rs.length - F.lim).toLocaleString()})</button></td></tr>` : '')
     + (!rs.length ? '<tr><td colspan="8" class="none">ไม่พบสินค้าตามเงื่อนไข</td></tr>' : '');
 }
+const narrow = () => matchMedia('(max-width:760px)').matches;
+function closeD() { document.body.classList.remove('showd') }
 function show(art, keep) {
   const x = items.find(i => i.art === art); if (!x) return; sel = art;
   document.querySelectorAll('#tb tr.on').forEach(t => t.classList.remove('on')); const tr = document.querySelector(`#tb tr[data-a="${art}"]`); if (tr) tr.classList.add('on');
   const L = x.L, d = L.n - L.o, p = pct(L);
-  $('#detail').innerHTML = `<div class="dh"><h2>${esc(x.desc)}</h2><div class="meta">ART.NO <b>${x.art}</b> · ${esc(x.div)} · ${esc(x.grp)}</div></div>
+  $('#detail').innerHTML = `<button class="dback" id="dback">‹ กลับไปรายการ</button><div class="dh"><h2>${esc(x.desc)}</h2><div class="meta">ART.NO <b>${x.art}</b> · ${esc(x.div)} · ${esc(x.grp)}</div></div>
 <div class="kp"><div class="k big ${L.dir}"><span>ราคาล่าสุด · ${dayLbl(L.day)} ${L.day.slice(6)} ${esc(L.t.slice(0, 5))} น.</span><b>${fmt(L.n)}</b><small>${L.dir === 'U' ? '▲ เพิ่ม' : '▼ ลด'} ${fmt(Math.abs(d))} บาท (${p > 0 ? '+' : '−'}${Math.abs(p).toFixed(1)}%) จาก ${fmt(L.o)}</small></div>
 <div class="k"><span>เปลี่ยนป้ายล่าสุด</span>${(w => w ? `<b class="nm">${esc(w.name)}</b><small>${tStr(w.ms)} · ราคาวันที่ ${dayLbl(L.day)}</small>` : `<b class="nm no">${x.today ? 'ยังไม่เปลี่ยน' : 'ไม่มีบันทึก'}</b><small>${x.today ? 'ปรับวันที่ ' + dayLbl(L.day) : 'ปรับวันที่ ' + dayLbl(L.day) + ' · ไม่พบในชีต'}</small>`)(whoOf(L))}</div>
 <div class="k"><span>ปรับในช่วงนี้</span><b>${x.n} ครั้ง</b><small>ในช่วง ${DAYS.size} วันที่มีข้อมูล</small></div>
@@ -217,6 +219,7 @@ function show(art, keep) {
   drawChart(x.rs); requestAnimationFrame(() => drawChart());
   if (location.hash !== '#' + art) history.replaceState(null, '', '#' + art);
   if (!keep) $('#detail').scrollTop = 0;
+  if (!keep && narrow() && !document.body.classList.contains('showd')) { document.body.classList.add('showd'); history.pushState('d', '', location.hash) }
 }
 function csv() {
   const rs = filtered(), q = v => `"${String(v).replace(/"/g, '""')}"`;
@@ -255,8 +258,10 @@ document.addEventListener('keydown', e => {
   const rs = filtered().slice(0, F.lim), i = rs.findIndex(x => x.art === sel), n = rs[i + (e.key === 'ArrowDown' ? 1 : -1)];
   if (n) { e.preventDefault(); show(n.art); const tr = document.querySelector(`#tb tr[data-a="${n.art}"]`); if (tr) tr.scrollIntoView({ block: 'nearest' }) }
 });
+$('#detail').addEventListener('click', e => { if (e.target.id === 'dback') history.state === 'd' ? history.back() : closeD() });
+window.addEventListener('popstate', closeD);
 $('#refresh').addEventListener('click', () => { sync(); loadWho(true) }); $('#csv').addEventListener('click', csv);
 new ResizeObserver(() => drawChart()).observe($('#detail'));
-dbAll().then(all => { for (const o of all) DAYS.set(o.day, o); const h = +location.hash.slice(1); if (h) sel = h; rebuild(); loadWho(); sync() });
+dbAll().then(all => { for (const o of all) DAYS.set(o.day, o); const h = +location.hash.slice(1); if (h && !narrow()) sel = h; rebuild(); loadWho(); sync() });
 setInterval(() => { if (!document.hidden) loadWho() }, 60e3);
 setInterval(() => { if (!document.hidden) sync() }, 10 * 60e3);
