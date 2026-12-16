@@ -166,7 +166,7 @@ async function loadWho(force) {
   } finally { whoBusy = false }
   renderList(); if (sel) show(sel, true);
 }
-const F = { q: '', div: '', dir: '', when: 'all', sort: 'recent', lim: 200 };
+const F = { q: '', div: '', dir: '', when: 'today', sort: 'div', lim: 200 };
 const divCode = d => String(d || '').replace(/^\d+\./, '');
 function rebuild() {
   const days = [...DAYS.keys()].sort((a, b) => dnum(a).localeCompare(dnum(b))), last = days[days.length - 1];
@@ -181,18 +181,21 @@ function rebuild() {
   const divs = [...new Set(items.map(x => x.div))].sort((a, b) => parseInt(a) - parseInt(b));
   const cur = $('#fDiv').value; $('#fDiv').innerHTML = '<option value="">ทุกแผนก</option>' + divs.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join(''); $('#fDiv').value = cur;
   const store = days.length ? DAYS.get(last).store : '';
-  $('#sub').textContent = days.length ? `สาขา ${store} · ${days.length} ใบ: ${dayLbl(days[0])} – ${dayLbl(last)} ${last.slice(6)} · สินค้าที่เคยปรับ ${items.length.toLocaleString()} รายการ` : 'ยังไม่มีข้อมูล';
+  $('#sub').textContent = days.length ? `สาขา ${store} · ใบปรับราคาวันที่ ${dayLbl(last)} ${last.slice(6)} · กราฟย้อนหลัง ${days.length} ใบ (${dayLbl(days[0])} – ${dayLbl(last)})` : 'ยังไม่มีข้อมูล';
   renderList(); if (sel) show(sel);
 }
 function filtered() {
   const q = F.q.trim().toLowerCase(), last = [...DAYS.keys()].sort((a, b) => dnum(b).localeCompare(dnum(a)))[0];
-  let rs = items.filter(x => (!F.div || x.div === F.div) && (!F.dir || x.L.dir === F.dir) && (F.when !== 'today' || x.L.day === last) && (F.when !== 'multi' || x.n > 1) && (F.when !== 'abn' || x.abn)
-    && (!q || String(x.art).includes(q) || x.desc.toLowerCase().includes(q)));
-  const S = { recent: (a, b) => dnum(b.L.day).localeCompare(dnum(a.L.day)) || b.n - a.n, count: (a, b) => b.n - a.n || dnum(b.L.day).localeCompare(dnum(a.L.day)), pct: (a, b) => Math.abs(pct(b.L)) - Math.abs(pct(a.L)), art: (a, b) => a.art - b.art };
+  // แสดงเฉพาะสินค้าในใบปรับราคาล่าสุด (กราฟยังดูย้อนหลังได้ครบทุกใบ)
+  const base = x => x.L.day === last && (!F.div || x.div === F.div) && (!F.dir || x.L.dir === F.dir) && (F.when !== 'multi' || x.n > 1) && (F.when !== 'abn' || abn(x.L)) && (F.when !== 'rep' || x.n > 1 && Math.abs(x.ch[x.ch.length - 2].n - x.L.n) < 1e-9);
+  const hitq = x => !q || String(x.art).includes(q) || x.desc.toLowerCase().includes(q);
+  let rs = items.filter(x => base(x) && hitq(x)); F.other = false;
+  if (q && !rs.length) { rs = items.filter(hitq); F.other = rs.length > 0 } // ค้นหาแล้วไม่อยู่ในใบล่าสุด → แสดงจากใบก่อนหน้าแทน
+  const S = { div: (a, b) => parseInt(a.div) - parseInt(b.div) || String(a.grp).localeCompare(String(b.grp), undefined, { numeric: true }) || a.art - b.art, recent: (a, b) => dnum(b.L.day).localeCompare(dnum(a.L.day)) || b.n - a.n, count: (a, b) => b.n - a.n || dnum(b.L.day).localeCompare(dnum(a.L.day)), pct: (a, b) => Math.abs(pct(b.L)) - Math.abs(pct(a.L)), art: (a, b) => a.art - b.art };
   return rs.sort(S[F.sort]);
 }
 function renderList() {
-  const rs = filtered(); $('#cnt').textContent = `${rs.length.toLocaleString()} รายการ`;
+  const rs = filtered(); $('#cnt').textContent = F.other ? `ไม่อยู่ในใบล่าสุด · พบในใบก่อนหน้า ${rs.length.toLocaleString()} รายการ` : `${rs.length.toLocaleString()} รายการในใบล่าสุด`;
   $('#tb').innerHTML = rs.slice(0, F.lim).map(x => {
     const L = x.L, p = pct(L);
     return `<tr data-a="${x.art}" class="${sel === x.art ? 'on' : ''}"><td class="m">${x.art}</td><td class="d">${esc(x.desc)}${x.abn ? ' <span class="w" title="มีครั้งที่ปรับเกิน ±' + CFG.ABNORMAL_PCT + '%">⚠</span>' : ''}</td><td><span class="dv">${esc(divCode(x.div))}</span></td>`

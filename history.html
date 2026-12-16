@@ -91,11 +91,11 @@ td.wh{font-size:13px;max-width:110px;overflow:hidden;text-overflow:ellipsis}
       <input id="q" type="search" placeholder="ค้นหา ART.NO หรือชื่อสินค้า (Enter = เปิดรายการแรก)" autofocus>
       <select id="fDiv" aria-label="แผนก"><option value="">ทุกแผนก</option></select>
       <select id="fDir" aria-label="ทิศทางล่าสุด"><option value="">ขึ้นและลง</option><option value="U">▲ ขึ้น</option><option value="D">▼ ลง</option></select>
-      <select id="fWhen" aria-label="เงื่อนไข"><option value="all">ทุกรายการที่เคยปรับ</option><option value="today">ปรับในใบล่าสุด</option><option value="multi">ปรับมากกว่า 1 ครั้ง</option><option value="abn">มีครั้งที่ผิดปกติ ⚠</option></select>
-      <select id="fSort" aria-label="เรียง"><option value="recent">เรียง: ปรับล่าสุด</option><option value="count">เรียง: ปรับบ่อยสุด</option><option value="pct">เรียง: % เปลี่ยนมากสุด</option><option value="art">เรียง: ART.NO</option></select>
+      <select id="fWhen" aria-label="เงื่อนไข"><option value="today">ทุกรายการในใบล่าสุด</option><option value="multi">เคยปรับมาก่อนแล้ว</option><option value="rep">🔁 ราคาซ้ำกับครั้งก่อน</option><option value="abn">⚠ ผิดปกติ</option></select>
+      <select id="fSort" aria-label="เรียง"><option value="div">เรียง: แผนก / กลุ่มสินค้า</option><option value="count">เรียง: ปรับบ่อยสุด</option><option value="pct">เรียง: % เปลี่ยนมากสุด</option><option value="art">เรียง: ART.NO</option></select>
       <div class="row"><span id="cnt"></span><button class="tbtn" id="csv">⬇ ดาวน์โหลด CSV</button></div>
     </div>
-    <div class="scroll"><table><thead><tr><th>ART.NO</th><th>สินค้า</th><th>แผนก</th><th class="c">ครั้ง</th><th class="r">ปรับล่าสุด</th><th class="r">ราคาใหม่</th><th class="r">%</th><th>เปลี่ยนป้ายโดย</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>ART.NO</th><th>สินค้า</th><th>แผนก</th><th class="c">ครั้ง</th><th class="r">ใบวันที่</th><th class="r">ราคาใหม่</th><th class="r">%</th><th>เปลี่ยนป้ายโดย</th></tr></thead><tbody id="tb"></tbody></table></div>
   </section>
   <section class="panel" id="detail"><div class="empty"><b>เลือกสินค้าทางซ้าย</b>เพื่อดูกราฟและประวัติการปรับราคา · ใช้ลูกศร ↑ ↓ เลื่อนดูทีละรายการได้</div></section>
 </main>
