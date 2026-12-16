@@ -382,6 +382,15 @@ function renderList() {
   const all = rowsToday(), divs = [...new Set(all.map(r => r.div))].sort((a, b) => parseInt(a) - parseInt(b));
   const rs = filtered();
   const grid = !st.div && !st.q.trim() && !st.abn;
+  if (latest && grid && VIEW()) {
+    // ดูอย่างเดียว: ไม่ต้องมีการ์ดแผนก แค่สแกน/ค้นหา แล้วเห็นราคาและประวัติ
+    $('#list').innerHTML = `<div class="welcome vw"><b>🔍 สแกนหรือพิมพ์ ART.NO</b>เพื่อดูราคาใหม่ กราฟ และประวัติการปรับราคา<br><small>ใบวันที่ ${dayLbl(latest.day)} ${latest.day.slice(6)} · ปรับราคา ${all.length.toLocaleString()} รายการ</small></div>`
+      + (recent.length ? `<h2 class="dhead0">ดูล่าสุด</h2><div class="recl">` + recent.map(x => {
+        const r = (byArt.get(x.art) || []).filter(y => y.dir !== 'S').slice(-1)[0];
+        return `<button class="rec" data-a="${x.art}"><i style="background:${!r ? '#8b7a90' : r.dir === 'U' ? 'var(--up)' : 'var(--dn)'}">${!r ? '–' : r.dir === 'U' ? '▲' : '▼'}</i><span>${esc(x.name)}</span><small>${r ? fmt(r.n) : 'ไม่มีการปรับ'}</small></button>`;
+      }).join('') + '</div>' : '');
+    return;
+  }
   if (latest && grid) { $('#list').innerHTML = `<h2 class="dhead0">เลือกแผนก</h2>` + renderDivs(all, divs); return }
   const head = st.div && !st.q.trim() ? (() => { const [ic, th] = divInfo(st.div), n = all.filter(r => r.div === st.div), left = n.filter(r => !checked.has(key(r))).length;
     return `<div class="dhead"><button class="dback" id="dBack" aria-label="กลับไปเลือกแผนก">‹</button><span class="ic" aria-hidden="true">${ic}</span><span class="dn2"><b>${esc(divCode(st.div))}</b><small>${esc(th)}</small></span><span class="cnt">${VIEW() ? `<b>${n.length.toLocaleString()}</b> <small>รายการที่ปรับ</small>` : `<b>${left.toLocaleString()}</b> <small>/ ${n.length.toLocaleString()}</small>`}</span></div>`
@@ -411,6 +420,7 @@ $('#list').addEventListener('change', e => {
   const hb = $('#list .dhead .cnt b'); if (hb && st.div) hb.textContent = rowsToday().filter(r => r.div === st.div && !checked.has(key(r))).length.toLocaleString();
 });
 $('#list').addEventListener('click', e => {
+  { const rc = e.target.closest('.rec'); if (rc) { openDetail(+rc.dataset.a); return } }
   if (e.target.id === 'more') { st.lim += 120; renderList(); return }
   if (e.target.closest('#bulkRep')) { bulkRep(); return }
   if (e.target.closest('#dBack')) { history.state === 'div' ? history.back() : closeDiv(); return }
@@ -509,7 +519,7 @@ $('#searchForm').addEventListener('submit', e => {
   if (mode === 'scan') { doScan(v); return }
   const res = /^\d{4,}$/.test(v) ? lookup(v) : null;
   if (res && res.art && !byArt.has(res.art)) { toast(`ART.NO ${res.art} ไม่มีการปรับราคา`); maybeNewer(res.art); return }
-  if (res && byArt.has(res.art)) { lastScan = { art: res.art, t: Date.now() }; openDetail(res.art); $('#q').value = ''; st.q = ''; renderList(); }
+  if (res && byArt.has(res.art)) { lastScan = { art: res.art, t: Date.now() }; { const m = master.get(res.art), rr = byArt.get(res.art).slice(-1)[0]; recent = [{ art: res.art, name: rr ? rr.desc : m ? m.d : 'ART.NO ' + res.art }].concat(recent.filter(x => x.art !== res.art)).slice(0, 8); LS.set('pc-recent', recent) } openDetail(res.art); $('#q').value = ''; st.q = ''; renderList(); }
 });
 let qt; $('#q').addEventListener('input', e => { if (mode === 'scan') return; clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; st.lim = 120; renderList() }, 150) });
 $('#modeBtn').addEventListener('click', () => { mode = mode === 'scan' ? 'list' : 'scan'; LS.set('pc-mode', mode); current = null; $('#q').value = ''; st.q = ''; render(); refocus() });

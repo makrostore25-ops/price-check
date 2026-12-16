@@ -189,3 +189,5 @@ body.view .item.done{opacity:1}
 .role-dlg .ropt b{display:block;font:700 17px Prompt,sans-serif}.role-dlg .ropt small{font-size:12.5px;color:var(--mute);line-height:1.35}
 body.view .item{grid-template-columns:minmax(0,1fr) auto}
 body.view .mini i.rp,body.view .tag.rp{display:none}
+.welcome.vw{margin-top:14px;border-style:solid}.welcome.vw small{color:var(--mute)}
+.recl{display:flex;flex-direction:column;gap:6px}
