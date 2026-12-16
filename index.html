@@ -11,13 +11,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=19">
+<link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body>
 <header class="top">
   <div class="bar">
     <div class="ttl">
-      <h1 id="ttl">เช็คราคา</h1>
+      <h1 id="ttl">เช็คราคา</h1><button type="button" class="role" id="roleBtn">เลือกโหมด</button>
       <p id="sub">กำลังเตรียมข้อมูล…</p>
     </div>
     <button class="ib" id="modeBtn" aria-label="สลับโหมดสแกน" title="โหมดสแกน">
@@ -81,6 +81,12 @@
     <button class="btn pri" type="submit">เริ่มใช้งาน</button>
   </form>
 </dialog>
+<dialog id="roleDlg" class="name-dlg role-dlg">
+  <h2>วันนี้จะใช้ทำอะไร?</h2>
+  <p>เปลี่ยนโหมดได้ตลอดจากปุ่มใต้ชื่อแอป</p>
+  <button type="button" class="ropt c" data-role="change"><i>🏷️</i><span><b>เปลี่ยนป้ายราคา</b><small>ใส่ชื่อ · ติ๊กเปลี่ยนแล้ว · ขอป้าย · นับเข้าความคืบหน้าของผู้จัดการ</small></span></button>
+  <button type="button" class="ropt v" data-role="view"><i>🔍</i><span><b>เช็คราคา / ดูประวัติ</b><small>ไม่ต้องใส่ชื่อ · ดูราคาใหม่ กราฟ ประวัติ · ขอป้ายได้ · ไม่มีปุ่มติ๊ก</small></span></button>
+</dialog>
 <dialog id="tagDlg" class="name-dlg tag-dlg">
   <h2>🏷️ ขอป้ายราคา</h2>
   <p><b id="tagName"></b><br><span id="tagMeta"></span></p>
@@ -96,6 +102,6 @@
 <script src="vendor/pdf.min.js"></script>
 <script src="parser.js"></script>
 <script src="tone-ctx.js"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

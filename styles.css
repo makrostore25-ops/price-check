@@ -174,3 +174,18 @@ main{padding:0 14px 28px}
 .tag-dlg .tqty b{font:700 30px Prompt,sans-serif;min-width:48px;text-align:center}
 .tag-dlg .tact{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:16px}
 .tag-dlg .tact .btn{min-height:52px}
+
+/* โหมดผู้ใช้ */
+.role{display:inline-block;margin:3px 0 1px;border:0;border-radius:9px;padding:2px 9px;font:600 12px Prompt,sans-serif;background:#f2b84b;color:#2a0f3d;cursor:pointer}
+body.view .role{background:#7fd6c6;color:#0a4f47}
+body.view .top,body.view .dbar{background:#0a4f47}
+body.view .item input[type=checkbox],body.view .acts,body.view .dcard .pbar{display:none}
+body.view .pcard{background:#0a4f47}
+body.view .item.done{opacity:1}
+.ro{background:#d9f1ec;color:#0a4f47;border-radius:12px;padding:12px 14px;font-size:14px;margin-top:10px}
+.role-dlg .ropt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:16px;padding:14px;margin-top:10px;cursor:pointer;color:var(--ink);font:inherit}
+.role-dlg .ropt i{font-style:normal;font-size:28px;width:52px;height:52px;border-radius:13px;display:grid;place-items:center;flex:none}
+.role-dlg .ropt.c i{background:#f6e4bf}.role-dlg .ropt.v i{background:#d9f1ec}
+.role-dlg .ropt b{display:block;font:700 17px Prompt,sans-serif}.role-dlg .ropt small{font-size:12.5px;color:var(--mute);line-height:1.35}
+body.view .item{grid-template-columns:minmax(0,1fr) auto}
+body.view .mini i.rp,body.view .tag.rp{display:none}

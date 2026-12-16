@@ -237,7 +237,25 @@ let staff = SS.get('pc-name'), outbox = LS.get('pc-outbox', []), flushing = fals
 const justSent = new Map(); // key -> เวลาที่ส่ง (กันข้อมูลชีตที่ยังไม่อัปเดตมาทับ)
 const who = new Map(); // key -> ชื่อคนที่ติ๊ก
 const dev = LS.get('pc-dev', '') || (() => { const d = Math.random().toString(36).slice(2, 8); LS.set('pc-dev', d); return d })();
+// ---------- โหมดผู้ใช้: change = เปลี่ยนป้าย (ติ๊ก/นับความคืบหน้า), view = ดูอย่างเดียว ----------
+let role = ({ view: 'view', change: 'change' })[new URLSearchParams(location.search).get('mode')] || SS.get('pc-role');
+if (role) SS.set('pc-role', role);
+const VIEW = () => role === 'view';
+function applyRole() {
+  document.body.classList.toggle('view', VIEW());
+  $('#roleBtn').textContent = VIEW() ? '🔍 ดูอย่างเดียว ⇄' : role ? '🏷️ เปลี่ยนป้าย ⇄' : 'เลือกโหมด';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = VIEW() ? '#0a4f47' : '#2a0f3d';
+  subLine(); if ($('#detail').hidden) render(); else if (detailArt) openDetail(detailArt);
+}
+function askRole() { const d = $('#roleDlg'); if (!d.open) d.showModal() }
+$('#roleDlg').addEventListener('click', e => {
+  const b = e.target.closest('[data-role]'); if (!b) return;
+  role = b.dataset.role; SS.set('pc-role', role); $('#roleDlg').close(); applyRole();
+  if (!VIEW() && !staff) askName(); else refocus();
+});
+$('#roleBtn').addEventListener('click', askRole);
 function setCheck(k, on) {
+  if (VIEW()) return;
   on ? checked.add(k) : checked.delete(k); saveChecked();
   if (!SHARE) return;
   const [day, art, t] = k.split('|'), d = DAYS.get(day), r = d && d.rows.find(x => x.art === +art && x.t === t);
@@ -288,7 +306,7 @@ if (SHARE) {
   window.addEventListener('online', flush);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return }
-    if (hiddenAt && Date.now() - hiddenAt > NAME_IDLE) { staff = ''; SS.set('pc-name', ''); subLine(); askName() }
+    if (hiddenAt && Date.now() - hiddenAt > NAME_IDLE) { staff = ''; SS.set('pc-name', ''); role = ''; SS.set('pc-role', ''); applyRole(); askRole() }
     hiddenAt = 0; flush(); pullShared();
   });
 }
@@ -310,7 +328,7 @@ const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('
 function subLine() {
   if (!latest) { $('#sub').textContent = configured ? 'ยังไม่มีข้อมูล — อัป PDF ลงโฟลเดอร์ pdf ใน GitHub' : 'โหมดทดสอบ'; return }
   const t = LS.get('pc-synced', 0), tt = t ? new Date(t).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น. · ' : '';
-  $('#sub').textContent = `อัปเดต ${tt}ใบวันที่ ${dayLbl(latest.day)} ${latest.day.slice(6)}${SHARE ? ' · ' + (staff || 'ไม่ระบุชื่อ') : ''}`;
+  $('#sub').textContent = `อัปเดต ${tt}ใบวันที่ ${dayLbl(latest.day)} ${latest.day.slice(6)}${SHARE && !VIEW() ? ' · ' + (staff || 'ไม่ระบุชื่อ') : ''}`;
 }
 
 // ---------- list mode ----------
@@ -348,7 +366,7 @@ function renderDivs(all, divs) {
     const up = rs.filter(r => r.dir === 'U').length, ab = rs.filter(abn).length, pc = n ? Math.round((n - left) / n * 100) : 0;
     return `<button class="dcard${left ? '' : ' fin'}" data-div="${esc(d)}"><span class="ic" aria-hidden="true">${ic}</span>`
       + `<span class="dn2"><b>${esc(divCode(d))}</b><small>${esc(th)}</small></span>`
-      + `<span class="cnt">${left ? `<b>${left.toLocaleString()}</b> <small>เหลือ / ${n.toLocaleString()}</small>` : '<b class="ok">✓ ครบ</b> <small>' + n.toLocaleString() + ' รายการ</small>'}</span>`
+      + `<span class="cnt">${VIEW() ? `<b>${n.toLocaleString()}</b> <small>รายการที่ปรับ</small>` : left ? `<b>${left.toLocaleString()}</b> <small>เหลือ / ${n.toLocaleString()}</small>` : '<b class="ok">✓ ครบ</b> <small>' + n.toLocaleString() + ' รายการ</small>'}</span>`
       + `<span class="pbar"><u style="width:${pc}%"></u></span>`
       + `<span class="mini"><i class="up">▲${up}</i><i class="dn">▼${n - up}</i>${ab ? `<i class="ab">⚠${ab}</i>` : ''}${rpl ? `<i class="rp">🔁${rpl}</i>` : ''}</span></button>`;
   }).join('') + '</div>';
@@ -366,8 +384,8 @@ function renderList() {
   const grid = !st.div && !st.q.trim() && !st.abn;
   if (latest && grid) { $('#list').innerHTML = `<h2 class="dhead0">เลือกแผนก</h2>` + renderDivs(all, divs); return }
   const head = st.div && !st.q.trim() ? (() => { const [ic, th] = divInfo(st.div), n = all.filter(r => r.div === st.div), left = n.filter(r => !checked.has(key(r))).length;
-    return `<div class="dhead"><button class="dback" id="dBack" aria-label="กลับไปเลือกแผนก">‹</button><span class="ic" aria-hidden="true">${ic}</span><span class="dn2"><b>${esc(divCode(st.div))}</b><small>${esc(th)}</small></span><span class="cnt"><b>${left.toLocaleString()}</b> <small>/ ${n.length.toLocaleString()}</small></span></div>`
-      + (() => { const rp = n.filter(r => r.rep && !checked.has(key(r))).length; return rp ? `<button class="bulk" id="bulkRep"><span>🔁 ติ๊กรายการซ้ำทั้งหมด <b>${rp.toLocaleString()}</b> รายการ</span><small>ราคาใหม่เท่ากับครั้งก่อน · ป้ายเดิมใช้ได้</small></button>` : '' })() })() : '';
+    return `<div class="dhead"><button class="dback" id="dBack" aria-label="กลับไปเลือกแผนก">‹</button><span class="ic" aria-hidden="true">${ic}</span><span class="dn2"><b>${esc(divCode(st.div))}</b><small>${esc(th)}</small></span><span class="cnt">${VIEW() ? `<b>${n.length.toLocaleString()}</b> <small>รายการที่ปรับ</small>` : `<b>${left.toLocaleString()}</b> <small>/ ${n.length.toLocaleString()}</small>`}</span></div>`
+      + (() => { const rp = VIEW() ? 0 : n.filter(r => r.rep && !checked.has(key(r))).length; return rp ? `<button class="bulk" id="bulkRep"><span>🔁 ติ๊กรายการซ้ำทั้งหมด <b>${rp.toLocaleString()}</b> รายการ</span><small>ราคาใหม่เท่ากับครั้งก่อน · ป้ายเดิมใช้ได้</small></button>` : '' })() })() : '';
   if (!latest) { $('#list').innerHTML = `<div class="welcome"><b>ยังไม่มีข้อมูล</b>${configured ? 'อัปไฟล์ PDF ลงโฟลเดอร์ pdf ใน repo GitHub แล้วกดปุ่มรีเฟรชมุมขวาบน' : 'เลือกไฟล์ PDF ทดสอบด้านล่าง'}</div>`; return }
   if (!rs.length) { $('#list').innerHTML = head + `<p class="empty">${st.pending && !st.q && !st.div && !st.abn ? 'เปลี่ยนป้ายครบทุกรายการแล้ว' : 'ไม่มีรายการตามตัวกรองนี้'}</p>`; return }
   let h = head, lastD = head ? st.div : '', lastP = '', lastG = '';
@@ -441,7 +459,7 @@ function doScan(code) {
   if (!res) { toast('ไม่พบข้อมูล'); return }
   if (res.art) lastCode = { art: res.art, code: String(code).replace(/\D/g, '') };
   const again = isRescan(res.art);
-  if (again && current && current.r && res.r && current.art === res.art && res.r.dir !== 'S' && !checked.has(key(res.r))) {
+  if (!VIEW() && again && current && current.r && res.r && current.art === res.art && res.r.dir !== 'S' && !checked.has(key(res.r))) {
     setCheck(key(res.r), true); if (navigator.vibrate) navigator.vibrate(40);
     toast('✓ เปลี่ยนป้ายแล้ว (สแกนซ้ำ) · สแกนตัวถัดไปได้เลย'); current = null; lastScan.art = null; renderScan(); refocus(); return;
   }
@@ -575,7 +593,7 @@ function openDetail(art, note) {
     + `<section class="pcard"><span class="l">ราคาใหม่ · ${dayLbl(r.day)} ${esc(r.t.slice(0, 5))} น.</span><span class="l r">ราคาเดิม</span>`
     + `<span class="now ${r.dir}">${fmt(r.n)}</span><span class="old r">${fmt(r.o)}</span>`
     + `<span class="chg ${r.dir}">${r.dir === 'S' ? 'ราคาไม่เปลี่ยน' : `${D ? '▼ ลด' : '▲ เพิ่ม'} ${fmt(Math.abs(d))} บาท (${pct(r) > 0 ? '+' : '−'}${Math.abs(pct(r)).toFixed(1)}%)`}</span><span class="warn r">${abn(r) ? '⚠ ผิดปกติ' : ''}</span></section>`
-    + (isToday ? `<button class="btn pri${on ? ' undo' : ''}" id="dDone">${on ? '✓ เปลี่ยนป้ายแล้ว' + (who.get(key(r)) ? ' โดย ' + esc(who.get(key(r))) : '') + ' · กดเพื่อยกเลิก' : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;stroke-width:2.6"><path d="M5 12l5 5L20 7"/></svg>เปลี่ยนป้ายแล้ว'}</button>` : `<p class="note">ไม่อยู่ในใบปรับราคาวันนี้ · ปรับล่าสุด ${dayLbl(r.day)}</p>`)
+    + (isToday && VIEW() ? `<div class="ro">ℹ️ สถานะป้าย: <b>${on ? 'เปลี่ยนแล้ว' + (who.get(key(r)) ? ' โดย ' + esc(who.get(key(r))) : '') : 'ยังไม่เปลี่ยน'}</b></div>` : isToday ? `<button class="btn pri${on ? ' undo' : ''}" id="dDone">${on ? '✓ เปลี่ยนป้ายแล้ว' + (who.get(key(r)) ? ' โดย ' + esc(who.get(key(r))) : '') + ' · กดเพื่อยกเลิก' : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;stroke-width:2.6"><path d="M5 12l5 5L20 7"/></svg>เปลี่ยนป้ายแล้ว'}</button>` : `<p class="note">ไม่อยู่ในใบปรับราคาวันนี้ · ปรับล่าสุด ${dayLbl(r.day)}</p>`)
     + tagBtn(r.art, 'dTag')
     + `<section class="chart"><div class="h"><b>ประวัติราคา</b><span>ปรับ ${ch.length} ครั้งใน ${DAYS.size} วันที่มีไฟล์</span></div><div class="fig" id="fig"><svg id="pc" role="img" aria-label="กราฟประวัติราคา"></svg></div></section>`
     + `<section class="hist">${ch.slice().reverse().map(x => `<div><span>${dayLbl(x.day)} <small>${esc(x.t.slice(0, 5))}</small></span><s>${fmt(x.o)}</s><b class="${x.dir === 'U' ? 'up' : 'dn'}">${x.dir === 'U' ? '▲' : '▼'} ${fmt(x.n)}</b></div>`).join('')}</section>`;
@@ -600,12 +618,12 @@ $('#dScanForm').addEventListener('submit', e => {
   recent = [{ art: res.art, name }].concat(recent.filter(x => x.art !== res.art)).slice(0, 8); LS.set('pc-recent', recent);
   if (!byArt.has(res.art)) { if (navigator.vibrate) navigator.vibrate(40); plain('ไม่มีการปรับราคา · ไม่ต้องเปลี่ยนป้าย', name, `ART.NO ${res.art}${res.code ? ' · สแกน ' + res.code : ''}`); maybeNewer(res.art); return }
   const need = res.r && res.r.dir !== 'S' && !checked.has(key(res.r));
-  if (isRescan(res.art) && need && detailArt === res.art) {
+  if (isRescan(res.art) && need && !VIEW() && detailArt === res.art) {
     setCheck(key(res.r), true); if (navigator.vibrate) navigator.vibrate(40); lastScan.art = null;
     openDetail(res.art, { text: '✓ เปลี่ยนป้ายแล้ว (สแกนซ้ำ)' }); toast('บันทึกแล้ว · สแกนตัวถัดไปได้เลย'); $('#detail').scrollTop = 0; return;
   }
   if (navigator.vibrate) navigator.vibrate(need ? [60, 40, 60] : 40);
-  openDetail(res.art, need ? { text: 'ต้องเปลี่ยนป้าย' + (res.code ? ' · สแกน ' + res.code : '') } : res.r && res.r.dir !== 'S' ? { text: '✓ เปลี่ยนป้ายแล้ว' } : null);
+  openDetail(res.art, VIEW() ? null : need ? { text: 'ต้องเปลี่ยนป้าย' + (res.code ? ' · สแกน ' + res.code : '') } : res.r && res.r.dir !== 'S' ? { text: '✓ เปลี่ยนป้ายแล้ว' } : null);
   $('#detail').scrollTop = 0;
 });
 $('#dbody').addEventListener('click', e => {
@@ -701,5 +719,6 @@ if (params.has('local')) showLocal();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 loadProducts();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshProducts() });
-dbAll().then(all => { for (const o of all) DAYS.set(o.day, o); rebuild(); refocus(); sync().then(() => { pullShared(); flush() }); if (SHARE && !staff) askName() });
+document.body.classList.toggle('view', VIEW()); $('#roleBtn').textContent = VIEW() ? '🔍 ดูอย่างเดียว ⇄' : role ? '🏷️ เปลี่ยนป้าย ⇄' : 'เลือกโหมด';
+dbAll().then(all => { for (const o of all) DAYS.set(o.day, o); rebuild(); refocus(); sync().then(() => { pullShared(); flush() }); if (!role) askRole(); else if (SHARE && !staff && !VIEW()) askName() });
 })();
