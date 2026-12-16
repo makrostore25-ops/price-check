@@ -79,6 +79,8 @@ async function loadFiles() {
   } catch (e) { console.error(e); banner('ดึงไฟล์ PDF ไม่สำเร็จ — ใช้ข้อมูลที่มีในเครื่อง', true) }
   finally { loading = false }
 }
+// % ที่ไม่ปัดขึ้นเป็น 100 จนกว่าจะครบจริง (631/633 = 99.6% ไม่ใช่ 100%)
+const pctS = p => p >= 100 ? '100' : p >= 99 || (p > 0 && p < 10) ? (Math.floor(p * 10) / 10).toFixed(1) : String(Math.floor(p));
 let filesKnown = [];
 const narrow = () => matchMedia('(max-width:640px)').matches;
 async function readFile(f) {
@@ -145,7 +147,7 @@ function render() {
   // hero
   const upDone = ups.filter(isOn).length, dnDone = dns.filter(isOn).length;
   $('#ringFg').style.strokeDashoffset = 326.7 * (1 - p / 100);
-  $('#ringPct').textContent = `${p.toFixed(p > 0 && p < 10 ? 1 : 0)}%`;
+  $('#ringPct').textContent = `${pctS(p)}%`;
   $('#bigCnt').innerHTML = `${nf(done.length)}<small>/ ${nf(total)} ป้าย</small>`;
   const w = x => (total ? x / total * 100 : 0) + '%';
   $('#split').innerHTML = `<i style="width:${w(upDone)};background:#FF8A9B"></i><i style="width:${w(dnDone)};background:#7CC4FF"></i>`;
@@ -162,7 +164,7 @@ function render() {
   $('#divs').innerHTML = divs.map(v => {
     const rs = rows.filter(r => r.div === v), dn = rs.filter(isOn).length, pp = dn / rs.length * 100;
     const [cls, lab] = dn === rs.length ? ['ok', 'เสร็จแล้ว'] : dn === 0 ? ['lo', 'ยังไม่เริ่ม'] : pp < 70 ? ['mid', 'กำลังทำ'] : ['go', 'ใกล้เสร็จ'];
-    return `<button class="dcard ${cls}" data-div="${esc(v)}" aria-pressed="${ui.div === v}"><span class="n">${esc(v)}</span><span class="s ${cls}">${lab}</span><span class="p">${pp.toFixed(0)}%</span><span class="of">${nf(dn)} / ${nf(rs.length)}</span><span class="track"><u style="width:${pp}%"></u></span><span class="r"><span>เหลือ ${nf(rs.length - dn)}</span><span><span class="U">▲${rs.filter(r => r.dir === 'U' && !isOn(r)).length}</span> · <span class="D">▼${rs.filter(r => r.dir === 'D' && !isOn(r)).length}</span></span></span></button>`;
+    return `<button class="dcard ${cls}" data-div="${esc(v)}" aria-pressed="${ui.div === v}"><span class="n">${esc(v)}</span><span class="s ${cls}">${lab}</span><span class="p">${pctS(pp)}%</span><span class="of">${nf(dn)} / ${nf(rs.length)}</span><span class="track"><u style="width:${pp}%"></u></span><span class="r"><span>เหลือ ${nf(rs.length - dn)}</span><span><span class="U">▲${rs.filter(r => r.dir === 'U' && !isOn(r)).length}</span> · <span class="D">▼${rs.filter(r => r.dir === 'D' && !isOn(r)).length}</span></span></span></button>`;
   }).join('');
 
   // list
@@ -199,29 +201,39 @@ function buildReport() {
   for (const r of done) { const n = String(state[key(r)][1] || '–').trim() || '–'; const o = sf.get(n) || { n: 0, d: new Set() }; o.n++; o.d.add(dc(r.div)); sf.set(n, o) }
   let staff = [...sf].sort((a, b) => b[1].n - a[1].n);
   if (staff.length > 12) { const rest = staff.slice(11); staff = staff.slice(0, 11).concat([[`อื่น ๆ (${rest.length} คน)`, { n: rest.reduce((s, x) => s + x[1].n, 0), d: new Set() }]]) }
-  // รายการค้าง แบ่งหน้า: 2 คอลัมน์ x 24 แถว (รวมหัวแผนก)
-  const order = new Map(divs.map((v, i) => [v, i]));
-  const pend = left.slice().sort((a, b) => order.get(a.div) - order.get(b.div) || String(a.art).localeCompare(String(b.art), undefined, { numeric: true }));
-  const PER = 24, cols = []; let col = [], n = 0, last = null;
-  for (const r of pend) {
-    const need = r.div !== last ? 2 : 1;
-    if (n + need > PER) { cols.push(col); col = []; n = 0; last = null }
-    if (r.div !== last) { col.push({ g: r.div }); last = r.div; n++ }
-    col.push(r); n++;
+  // รายการค้าง: แยกหน้าตามแผนก (แผนกละหน้าใหม่) → 2 คอลัมน์ x 22 แถว แบ่งหัวข้อย่อยตามกลุ่มสินค้า
+  const PER = 22, divPages = [], grpOf = r => r.grp || '–';
+  for (const v of divs) {
+    const rs = left.filter(r => r.div === v).sort((a, b) => String(a.grp || '').localeCompare(String(b.grp || ''), undefined, { numeric: true }) || String(a.art).localeCompare(String(b.art), undefined, { numeric: true }));
+    if (!rs.length) continue;
+    // เรียงเป็นแถว (หัวกลุ่ม + สินค้า) → ตัดหน้าละ 2xPER แถว → แบ่งซ้าย/ขวาให้เท่ากัน
+    const ent = []; let last = null;
+    for (const r of rs) { if (r.grp !== last) { ent.push({ g: r.grp || '–' }); last = r.grp } ent.push(r) }
+    const pages = [];
+    for (let i = 0; i < ent.length;) {
+      let take = Math.min(2 * PER, ent.length - i);
+      if (take < ent.length - i && ent[i + take - 1].g) take--;               // ไม่ให้หัวกลุ่มค้างท้ายหน้า
+      const pe = ent.slice(i, i + take); i += take;
+      if (pe[0] && !pe[0].g) pe.unshift({ g: grpOf(pe[0]) + ' (ต่อ)' });
+      if (pe.length <= 10) { pages.push({ one: true, cols: [pe] }); continue } // รายการน้อย: ตารางเดียวเต็มความกว้าง
+      let cut = Math.ceil(pe.length / 2); if (pe[cut - 1].g) cut--;
+      const L = pe.slice(0, cut), R = pe.slice(cut);
+      if (R[0] && !R[0].g) R.unshift({ g: grpOf(R[0]) + ' (ต่อ)' });
+      pages.push({ cols: [L, R] });
+    }
+    pages.forEach((pc, i) => divPages.push({ v, rs, pc, i, k: pages.length }));
   }
-  if (col.length) cols.push(col);
-  const listPages = []; for (let i = 0; i < cols.length; i += 2) listPages.push(cols.slice(i, i + 2));
-  const npg = 1 + listPages.length;
+  const npg = 1 + divPages.length;
   const head = (sub, pg) => `<header><div><b>รายงานการเปลี่ยนป้ายราคา</b><small>สาขา ${esc(store)} · ใบปรับราคาวันที่ ${dayLbl(d.day)}</small></div><div class="r-meta">${sub}<small>พิมพ์ ${printed} · หน้า ${pg}/${npg}</small></div></header>`;
   const dtr = divs.map(v => {
     const rs = rows.filter(r => r.div === v), k = rs.filter(isOn).length, pp = k / rs.length * 100, [ic, th] = di(v);
     const [cls, lab] = k === rs.length ? ['ok', 'เสร็จแล้ว'] : k === 0 ? ['lo', 'ยังไม่เริ่ม'] : pp < 70 ? ['mid', 'กำลังทำ'] : ['go', 'ใกล้เสร็จ'];
-    return `<tr><td class="r-l">${ic} <b>${esc(dc(v))}</b> <small>${esc(th)}</small></td><td>${nf(rs.length)}</td><td class="r-U">${nf(rs.filter(r => r.dir === 'U').length)}</td><td class="r-D">${nf(rs.filter(r => r.dir === 'D').length)}</td><td><b>${nf(k)}</b></td><td>${nf(rs.length - k)}</td><td class="r-pc"><b>${pp.toFixed(0)}%</b>${bar(pp)}</td><td><span class="r-st r-${cls}">${lab}</span></td></tr>`;
-  }).join('') + `<tr class="r-tot"><td class="r-l"><b>รวมทั้งสาขา</b></td><td>${nf(total)}</td><td class="r-U">${nf(ups)}</td><td class="r-D">${nf(dns)}</td><td><b>${nf(done.length)}</b></td><td>${nf(left.length)}</td><td class="r-pc"><b>${p.toFixed(0)}%</b>${bar(p)}</td><td></td></tr>`;
+    return `<tr><td class="r-l">${ic} <b>${esc(dc(v))}</b> <small>${esc(th)}</small></td><td>${nf(rs.length)}</td><td class="r-U">${nf(rs.filter(r => r.dir === 'U').length)}</td><td class="r-D">${nf(rs.filter(r => r.dir === 'D').length)}</td><td><b>${nf(k)}</b></td><td>${nf(rs.length - k)}</td><td class="r-pc"><b>${pctS(pp)}%</b>${bar(pp)}</td><td><span class="r-st r-${cls}">${lab}</span></td></tr>`;
+  }).join('') + `<tr class="r-tot"><td class="r-l"><b>รวมทั้งสาขา</b></td><td>${nf(total)}</td><td class="r-U">${nf(ups)}</td><td class="r-D">${nf(dns)}</td><td><b>${nf(done.length)}</b></td><td>${nf(left.length)}</td><td class="r-pc"><b>${pctS(p)}%</b>${bar(p)}</td><td></td></tr>`;
   const str = staff.length ? staff.map(([nm, o]) => `<tr><td class="r-l">${esc(nm)}</td><td class="r-l"><small>${esc([...o.d].join(' / '))}</small></td><td><b>${nf(o.n)}</b></td></tr>`).join('') : '<tr><td colspan="3" class="r-l"><small>ยังไม่มีการเปลี่ยนป้าย</small></td></tr>';
   let h = `<section class="r-rp">${head('สรุปภาพรวม', 1)}
 <div class="r-kpis">
-<div class="r-k r-big"><span>ความคืบหน้า</span><b>${p.toFixed(p > 0 && p < 10 ? 1 : 0)}%</b>${bar(p)}<small>เปลี่ยนแล้ว ${nf(done.length)} จาก ${nf(total)} รายการ</small></div>
+<div class="r-k r-big"><span>ความคืบหน้า</span><b>${pctS(p)}%</b>${bar(p)}<small>เปลี่ยนแล้ว ${nf(done.length)} จาก ${nf(total)} รายการ</small></div>
 <div class="r-k"><span>เปลี่ยนแล้ว</span><b class="r-ok">${nf(done.length)}</b><small>รายการ</small></div>
 <div class="r-k"><span>ยังไม่เปลี่ยน</span><b class="r-wk">${nf(left.length)}</b><small>รายการ</small></div>
 <div class="r-k"><span>ราคาขึ้น</span><b class="r-U">▲ ${nf(ups)}</b><small>รายการ</small></div>
@@ -233,9 +245,18 @@ function buildReport() {
 <div class="r-sign"><div><span></span>Duty Mgr. / ASGM</div><div><span></span>SGM</div></div></div></div>
 <footer>หมายเหตุ: ข้อมูลการเปลี่ยนป้ายบันทึกจากแอปเช็คราคา ณ เวลาที่พิมพ์${left.length ? ' · รายการที่ยังไม่เปลี่ยนแสดงในหน้าถัดไป' : ' · เปลี่ยนป้ายครบทุกรายการแล้ว'}</footer></section>`;
   const th = '<colgroup><col style="width:15%"><col><col style="width:13%"><col style="width:13%"><col style="width:12%"><col style="width:5%"></colgroup><thead><tr><th class="r-l">ART.NO</th><th class="r-l">สินค้า</th><th>เดิม</th><th>ใหม่</th><th>ผลต่าง</th><th>✓</th></tr></thead>';
-  const trs = c => c.map(r => r.g ? `<tr class="r-dg"><td colspan="6">${di(r.g)[0]} ${esc(r.g)} · ${esc(di(r.g)[1])}</td></tr>`
+  const th1 = th.replace('<col style="width:15%"><col>', '<col style="width:11%"><col style="width:47%">').replace(/width:13%/g, 'width:11%').replace('width:12%', 'width:11%').replace('width:5%', 'width:4%');
+  const trs = c => c.map(r => r.g ? `<tr class="r-dg"><td colspan="6">${esc(r.g)}</td></tr>`
     : `<tr><td class="r-l"><b>${esc(r.art)}</b></td><td class="r-l">${esc(r.desc)}${abn(r) ? ' ⚠' : ''}</td><td>${fmt(r.o)}</td><td class="r-${r.dir}"><b>${fmt(r.n)}</b></td><td class="r-${r.dir}">${r.dir === 'U' ? '+' : '−'}${fmt(Math.abs(r.n - r.o))}</td><td><span class="r-box"></span></td></tr>`).join('');
-  listPages.forEach((pc, i) => { h += `<section class="r-rp">${head(`รายการที่ยังไม่เปลี่ยน (${nf(left.length)})`, i + 2)}<div class="r-two">${pc.map(c => `<table class="r-pl">${th}<tbody>${trs(c)}</tbody></table>`).join('')}</div></section>` });
+  divPages.forEach(({ v, rs, pc, i, k }, j) => {
+    const [ic, thn] = di(v), all = rows.filter(r => r.div === v), u = rs.filter(r => r.dir === 'U').length, a = rs.filter(abn).length;
+    h += `<section class="r-rp">${head(`รายการที่ยังไม่เปลี่ยน · ${esc(dc(v))}`, j + 2)}
+<div class="r-band"><span class="r-bic">${ic}</span><div class="r-bn"><b>${esc(v)}</b><small>${esc(thn)}</small></div>
+<div class="r-bs"><span>ค้าง <b>${nf(rs.length)}</b> / ${nf(all.length)} รายการ</span><span class="r-U">▲ ${nf(u)}</span><span class="r-D">▼ ${nf(rs.length - u)}</span>${a ? `<span class="r-wk">⚠ ${nf(a)}</span>` : ''}${k > 1 ? `<span class="r-pg">หน้า ${i + 1}/${k} ของแผนก</span>` : ''}</div>
+</div>
+<div class="r-two${pc.one ? ' r-one' : ''}">${pc.cols.map(c => `<table class="r-pl">${pc.one ? th1 : th}<tbody>${trs(c)}</tbody></table>`).join('')}</div>
+${i === k - 1 ? `<div class="r-bsg"><span>ผู้รับผิดชอบแผนก <i></i></span><span>เวลาเสร็จ <i class="r-sh"></i> น.</span><span>ผู้ตรวจสอบ <i></i></span></div>` : ''}</section>`;
+  });
   $('#report').innerHTML = h;
   return `รายงานเปลี่ยนป้าย_${store}_${d.day}`;
 }
