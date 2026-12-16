@@ -53,7 +53,9 @@ s{color:var(--mute)}.U{color:var(--up)}.D{color:var(--dn)}.w{color:#a3640b;font-
 .chart .h{display:flex;justify-content:space-between;align-items:baseline}.chart .h b{font:700 16px Prompt,sans-serif}.chart .h span{font-size:12.5px;color:var(--mute)}
 .fig{height:330px}.fig svg{width:100%;height:100%;display:block}
 .ht{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.ht th{position:static}
+.ht th{position:static}.ht td{font-size:13.5px;padding:7px 8px}
+td.wh{font-size:13px;max-width:110px;overflow:hidden;text-overflow:ellipsis}.no{color:#a3640b}.mu{color:var(--mute);font-size:12px}
+.k b.nm{font-size:20px}.kp{grid-template-columns:1.4fr 1fr 1fr 1fr}
 @media(max-width:1100px){main{grid-template-columns:1fr}.left{position:static;height:auto;max-height:70vh}}
 </style>
 </head>
@@ -75,7 +77,7 @@ s{color:var(--mute)}.U{color:var(--up)}.D{color:var(--dn)}.w{color:#a3640b;font-
       <select id="fSort" aria-label="เรียง"><option value="recent">เรียง: ปรับล่าสุด</option><option value="count">เรียง: ปรับบ่อยสุด</option><option value="pct">เรียง: % เปลี่ยนมากสุด</option><option value="art">เรียง: ART.NO</option></select>
       <div class="row"><span id="cnt"></span><button class="tbtn" id="csv">⬇ ดาวน์โหลด CSV</button></div>
     </div>
-    <div class="scroll"><table><thead><tr><th>ART.NO</th><th>สินค้า</th><th>แผนก</th><th class="c">ครั้ง</th><th class="r">ปรับล่าสุด</th><th class="r">เดิม</th><th class="r">ใหม่</th><th class="r">%</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>ART.NO</th><th>สินค้า</th><th>แผนก</th><th class="c">ครั้ง</th><th class="r">ปรับล่าสุด</th><th class="r">ราคาใหม่</th><th class="r">%</th><th>เปลี่ยนป้ายโดย</th></tr></thead><tbody id="tb"></tbody></table></div>
   </section>
   <section class="panel" id="detail"><div class="empty"><b>เลือกสินค้าทางซ้าย</b>เพื่อดูกราฟและประวัติการปรับราคา · ใช้ลูกศร ↑ ↓ เลื่อนดูทีละรายการได้</div></section>
 </main>

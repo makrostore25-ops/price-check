@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=21">
+<link rel="stylesheet" href="styles.css?v=22">
 </head>
 <body>
 <header class="top">
@@ -76,9 +76,10 @@
 <dialog id="nameDlg" class="name-dlg">
   <form id="nameForm" method="dialog">
     <h2>ชื่อพนักงาน</h2>
-    <p>ใช้บันทึกว่าใครเปลี่ยนป้าย ผู้จัดการจะเห็นในหน้าติดตาม (เปลี่ยนได้ด้วยการแตะชื่อแอป)</p>
+    <p><b>ต้องใส่ชื่อก่อนจึงจะติ๊กเปลี่ยนป้ายได้</b> ใช้บันทึกว่าใครเปลี่ยนป้าย ผู้จัดการจะเห็นในหน้าติดตาม (เปลี่ยนได้ด้วยการแตะชื่อแอป)</p>
     <input id="nameIn" maxlength="40" autocomplete="off" placeholder="เช่น สมชาย DF1" aria-label="ชื่อพนักงาน">
     <button class="btn pri" type="submit">เริ่มใช้งาน</button>
+    <button class="btn" type="button" id="nameView" style="margin-top:8px;width:100%">ไม่ใส่ชื่อ · ใช้โหมดดูอย่างเดียว</button>
   </form>
 </dialog>
 <dialog id="roleDlg" class="name-dlg role-dlg">
@@ -102,6 +103,6 @@
 <script src="vendor/pdf.min.js"></script>
 <script src="parser.js"></script>
 <script src="tone-ctx.js"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

@@ -146,6 +146,26 @@ function rstep(p, rad) {
 
 // ---------- หน้าประวัติการปรับราคา (จอคอม) ----------
 const DAYS = new Map(); let chartRows = null, items = [], sel = null;
+// ใครเปลี่ยนป้าย: ดึงจากชีตเช็คป้าย (?action=state) ทีละวัน · key = day|art|t → [เปลี่ยนแล้ว?, ชื่อ, เวลา ms]
+const WHO = new Map(), whoDays = new Map(); // day -> เวลาที่ดึงล่าสุด
+const kOf = r => r.day + '|' + r.art + '|' + r.t;
+const tStr = ms => { const d = new Date(ms); return isNaN(d) ? '' : `${d.getDate()} ${TM[d.getMonth()]} ${d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` };
+function whoOf(r) { const v = WHO.get(kOf(r)); return v && v[0] ? { name: v[1] || 'ไม่ระบุชื่อ', ms: v[2] } : null }
+let whoBusy = false;
+async function loadWho(force) {
+  if (whoBusy || !CFG.CHECK_SHEET_URL) return; whoBusy = true;
+  try {
+    const days = [...DAYS.keys()].sort((a, b) => dnum(b).localeCompare(dnum(a))), newest = days[0];
+    for (const d of days) {
+      if (!force && whoDays.has(d) && d !== newest) continue; // วันเก่าดึงครั้งเดียวพอ วันล่าสุดดึงซ้ำ
+      try {
+        const j = await (await fetch(`${CFG.CHECK_SHEET_URL}?action=state&day=${encodeURIComponent(d)}`, { cache: 'no-store' })).json();
+        if (j.ok) { for (const k of [...WHO.keys()]) if (k.startsWith(d + '|')) WHO.delete(k); for (const [k, v] of Object.entries(j.items || {})) WHO.set(k, v); whoDays.set(d, Date.now()) }
+      } catch (e) {}
+    }
+  } finally { whoBusy = false }
+  renderList(); if (sel) show(sel, true);
+}
 const F = { q: '', div: '', dir: '', when: 'all', sort: 'recent', lim: 200 };
 const divCode = d => String(d || '').replace(/^\d+\./, '');
 function rebuild() {
@@ -176,27 +196,29 @@ function renderList() {
   $('#tb').innerHTML = rs.slice(0, F.lim).map(x => {
     const L = x.L, p = pct(L);
     return `<tr data-a="${x.art}" class="${sel === x.art ? 'on' : ''}"><td class="m">${x.art}</td><td class="d">${esc(x.desc)}${x.abn ? ' <span class="w" title="มีครั้งที่ปรับเกิน ±' + CFG.ABNORMAL_PCT + '%">⚠</span>' : ''}</td><td><span class="dv">${esc(divCode(x.div))}</span></td>`
-      + `<td class="c">${x.n}</td><td class="r">${dayLbl(L.day)}</td><td class="r"><s>${fmt(L.o)}</s></td><td class="r ${L.dir}"><b>${fmt(L.n)}</b></td><td class="r ${L.dir}">${L.dir === 'U' ? '▲' : '▼'} ${Math.abs(p).toFixed(1)}%</td></tr>`;
+      + `<td class="c">${x.n}</td><td class="r">${dayLbl(L.day)}</td><td class="r ${L.dir}"><b>${fmt(L.n)}</b></td><td class="r ${L.dir}">${L.dir === 'U' ? '▲' : '▼'} ${Math.abs(p).toFixed(1)}%</td><td class="wh">${(w => w ? esc(w.name) : x.today ? '<span class="no">ยังไม่เปลี่ยน</span>' : '–')(whoOf(L))}</td></tr>`;
   }).join('') + (rs.length > F.lim ? `<tr><td colspan="8" class="more"><button id="more">แสดงเพิ่ม (${(rs.length - F.lim).toLocaleString()})</button></td></tr>` : '')
     + (!rs.length ? '<tr><td colspan="8" class="none">ไม่พบสินค้าตามเงื่อนไข</td></tr>' : '');
 }
-function show(art) {
+function show(art, keep) {
   const x = items.find(i => i.art === art); if (!x) return; sel = art;
   document.querySelectorAll('#tb tr.on').forEach(t => t.classList.remove('on')); const tr = document.querySelector(`#tb tr[data-a="${art}"]`); if (tr) tr.classList.add('on');
   const L = x.L, d = L.n - L.o, p = pct(L);
   $('#detail').innerHTML = `<div class="dh"><h2>${esc(x.desc)}</h2><div class="meta">ART.NO <b>${x.art}</b> · ${esc(x.div)} · ${esc(x.grp)}</div></div>
 <div class="kp"><div class="k big ${L.dir}"><span>ราคาล่าสุด · ${dayLbl(L.day)} ${L.day.slice(6)} ${esc(L.t.slice(0, 5))} น.</span><b>${fmt(L.n)}</b><small>${L.dir === 'U' ? '▲ เพิ่ม' : '▼ ลด'} ${fmt(Math.abs(d))} บาท (${p > 0 ? '+' : '−'}${Math.abs(p).toFixed(1)}%) จาก ${fmt(L.o)}</small></div>
+<div class="k"><span>เปลี่ยนป้ายล่าสุด</span>${(w => w ? `<b class="nm">${esc(w.name)}</b><small>${tStr(w.ms)} · ใบ ${dayLbl(L.day)}</small>` : `<b class="nm no">${x.today ? 'ยังไม่เปลี่ยน' : 'ไม่มีบันทึก'}</b><small>${x.today ? 'ใบล่าสุด ' + dayLbl(L.day) : 'ใบ ' + dayLbl(L.day) + ' · ไม่พบในชีต'}</small>`)(whoOf(L))}</div>
 <div class="k"><span>ปรับในช่วงนี้</span><b>${x.n} ครั้ง</b><small>ใน ${DAYS.size} ใบที่มีไฟล์</small></div>
 <div class="k"><span>สุทธิทั้งช่วง</span><b class="${x.net >= 0 ? 'U' : 'D'}">${x.net >= 0 ? '+' : '−'}${fmt(Math.abs(x.net))}</b><small>${fmt(x.ch[0].o)} → ${fmt(L.n)} (${x.netp >= 0 ? '+' : '−'}${Math.abs(x.netp).toFixed(1)}%)</small></div></div>
 <section class="chart"><div class="h"><b>กราฟการปรับราคา</b><span>จุดแดง = ขึ้น · จุดเขียว = ลง</span></div><div class="fig"><svg id="pc" role="img" aria-label="กราฟประวัติราคา"></svg></div></section>
-<table class="ht"><thead><tr><th>วันที่ใบ</th><th>เวลา</th><th class="r">ราคาเดิม</th><th class="r">ราคาใหม่</th><th class="r">ผลต่าง</th><th class="r">%</th><th>หมายเหตุ</th></tr></thead><tbody>${x.ch.slice().reverse().map(r => `<tr><td>${dayLbl(r.day)} ${r.day.slice(6)}</td><td>${esc(r.t.slice(0, 5))}</td><td class="r"><s>${fmt(r.o)}</s></td><td class="r ${r.dir}"><b>${fmt(r.n)}</b></td><td class="r ${r.dir}">${r.dir === 'U' ? '+' : '−'}${fmt(Math.abs(r.n - r.o))}</td><td class="r ${r.dir}">${r.dir === 'U' ? '▲' : '▼'} ${Math.abs(pct(r)).toFixed(1)}%</td><td>${abn(r) ? '<span class="w">⚠ ผิดปกติ</span>' : ''}${r.rem ? esc(r.rem) : ''}</td></tr>`).join('')}</tbody></table>`;
+<table class="ht"><thead><tr><th>วันที่ใบ</th><th>เวลา</th><th class="r">ราคาเดิม</th><th class="r">ราคาใหม่</th><th class="r">ผลต่าง</th><th class="r">%</th><th>เปลี่ยนป้ายโดย</th></tr></thead><tbody>${x.ch.slice().reverse().map(r => `<tr><td>${dayLbl(r.day)} ${r.day.slice(6)}</td><td>${esc(r.t.slice(0, 5))}</td><td class="r"><s>${fmt(r.o)}</s></td><td class="r ${r.dir}"><b>${fmt(r.n)}</b></td><td class="r ${r.dir}">${r.dir === 'U' ? '+' : '−'}${fmt(Math.abs(r.n - r.o))}</td><td class="r ${r.dir}">${r.dir === 'U' ? '▲' : '▼'} ${Math.abs(pct(r)).toFixed(1)}%${abn(r) ? ' <span class="w" title="ผิดปกติ">⚠</span>' : ''}</td><td>${(w => w ? `<b>${esc(w.name)}</b> <small class="mu">${tStr(w.ms)}</small>` : '<span class="mu">–</span>')(whoOf(r))}</td></tr>`).join('')}</tbody></table>`;
   drawChart(x.rs); requestAnimationFrame(() => drawChart());
   if (location.hash !== '#' + art) history.replaceState(null, '', '#' + art);
+  if (!keep) $('#detail').scrollTop = 0;
 }
 function csv() {
   const rs = filtered(), q = v => `"${String(v).replace(/"/g, '""')}"`;
-  const lines = [['ART.NO', 'สินค้า', 'แผนก', 'จำนวนครั้งที่ปรับ', 'วันที่ปรับล่าสุด', 'ราคาเดิม', 'ราคาใหม่', 'ทิศทาง', '%'].map(q).join(',')]
-    .concat(rs.map(x => [x.art, x.desc, x.div, x.n, x.L.day, x.L.o, x.L.n, x.L.dir === 'U' ? 'ขึ้น' : 'ลง', pct(x.L).toFixed(1)].map(q).join(',')));
+  const lines = [['ART.NO', 'สินค้า', 'แผนก', 'จำนวนครั้งที่ปรับ', 'วันที่ปรับล่าสุด', 'ราคาเดิม', 'ราคาใหม่', 'ทิศทาง', '%', 'เปลี่ยนป้ายล่าสุดโดย'].map(q).join(',')]
+    .concat(rs.map(x => [x.art, x.desc, x.div, x.n, x.L.day, x.L.o, x.L.n, x.L.dir === 'U' ? 'ขึ้น' : 'ลง', pct(x.L).toFixed(1), (whoOf(x.L) || {}).name || ''].map(q).join(',')));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' }));
   a.download = `ประวัติปรับราคา_${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
@@ -216,7 +238,7 @@ async function sync() {
       DAYS.set(o.day, o); dbPut(o); rebuild();
     }
     if (want.length && full) { const keep = new Set(want.map(f => f.day)); for (const d of [...DAYS.keys()]) if (!keep.has(d)) { DAYS.delete(d); dbDel(d) } }
-    $('#st').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.'; rebuild();
+    $('#st').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.'; rebuild(); loadWho();
   } catch (e) { console.error(e); $('#st').textContent = 'ดึงไฟล์ไม่สำเร็จ — กดรีเฟรช' }
   finally { syncing = false; $('#refresh').classList.remove('spin') }
 }
@@ -230,7 +252,8 @@ document.addEventListener('keydown', e => {
   const rs = filtered().slice(0, F.lim), i = rs.findIndex(x => x.art === sel), n = rs[i + (e.key === 'ArrowDown' ? 1 : -1)];
   if (n) { e.preventDefault(); show(n.art); const tr = document.querySelector(`#tb tr[data-a="${n.art}"]`); if (tr) tr.scrollIntoView({ block: 'nearest' }) }
 });
-$('#refresh').addEventListener('click', sync); $('#csv').addEventListener('click', csv);
+$('#refresh').addEventListener('click', () => { sync(); loadWho(true) }); $('#csv').addEventListener('click', csv);
 new ResizeObserver(() => drawChart()).observe($('#detail'));
-dbAll().then(all => { for (const o of all) DAYS.set(o.day, o); const h = +location.hash.slice(1); if (h) sel = h; rebuild(); sync() });
+dbAll().then(all => { for (const o of all) DAYS.set(o.day, o); const h = +location.hash.slice(1); if (h) sel = h; rebuild(); loadWho(); sync() });
+setInterval(() => { if (!document.hidden) loadWho() }, 60e3);
 setInterval(() => { if (!document.hidden) sync() }, 10 * 60e3);

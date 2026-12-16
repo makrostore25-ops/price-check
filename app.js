@@ -255,12 +255,14 @@ $('#roleDlg').addEventListener('click', e => {
 });
 $('#roleBtn').addEventListener('click', askRole);
 function setCheck(k, on) {
-  if (VIEW()) return;
+  if (VIEW()) return false;
+  if (SHARE && !staff) { askName(); toast('ใส่ชื่อก่อนจึงจะเปลี่ยนป้ายได้'); return false } // โหมดเปลี่ยนป้าย: ต้องมีชื่อก่อนเสมอ
   on ? checked.add(k) : checked.delete(k); saveChecked();
-  if (!SHARE) return;
+  if (!SHARE) return true;
   const [day, art, t] = k.split('|'), d = DAYS.get(day), r = d && d.rows.find(x => x.art === +art && x.t === t);
   outbox = outbox.filter(x => x.k !== k).concat([{ k, day, art: +art, t, on: on ? 1 : 0, name: staff || 'ไม่ระบุชื่อ', dev, div: r ? r.div : '', desc: r ? r.desc : '', o: r ? r.o : '', n: r ? r.n : '' }]);
   LS.set('pc-outbox', outbox); on ? who.set(k, staff) : who.delete(k); if (!setCheck.hold) flush();
+  return true;
 }
 async function flush() {
   if (!SHARE || flushing || !outbox.length || !navigator.onLine) return;
@@ -294,13 +296,15 @@ async function pullShared() {
 }
 function askName() {
   if (!SHARE) return;
-  const d = $('#nameDlg'); if (d.open) return; $('#nameIn').value = staff; d.showModal(); setTimeout(() => $('#nameIn').focus(), 50);
+  const d = $('#nameDlg'); if (d.open) return; $('#nameView').hidden = VIEW(); $('#nameIn').value = staff; d.showModal(); setTimeout(() => $('#nameIn').focus(), 50);
 }
 $('#nameForm').addEventListener('submit', e => {
   e.preventDefault(); const v = $('#nameIn').value.trim(); if (!v) return;
   staff = v; SS.set('pc-name', v); $('#nameDlg').close(); subLine(); refocus();
 });
 $('#ttl').addEventListener('click', askName);
+$('#nameDlg').addEventListener('cancel', e => { if (!VIEW()) e.preventDefault() }); // โหมดเปลี่ยนป้าย: ปิดหน้าใส่ชื่อไม่ได้จนกว่าจะใส่ชื่อ
+$('#nameView').addEventListener('click', () => { $('#nameDlg').close(); role = 'view'; SS.set('pc-role', role); applyRole(); refocus() });
 if (SHARE) {
   setInterval(() => { if (!document.hidden) { flush(); pullShared() } }, 20e3);
   window.addEventListener('online', flush);
@@ -415,7 +419,7 @@ function itemHtml(r) {
 }
 $('#list').addEventListener('change', e => {
   const c = e.target.closest('input[data-k]'); if (!c) return;
-  setCheck(c.dataset.k, c.checked);
+  if (setCheck(c.dataset.k, c.checked) === false) { c.checked = !c.checked; return }
   c.closest('.item').classList.toggle('done', c.checked);
   const hb = $('#list .dhead .cnt b'); if (hb && st.div) hb.textContent = rowsToday().filter(r => r.div === st.div && !checked.has(key(r))).length.toLocaleString();
 });
@@ -470,7 +474,7 @@ function doScan(code) {
   if (res.art) lastCode = { art: res.art, code: String(code).replace(/\D/g, '') };
   const again = isRescan(res.art);
   if (!VIEW() && again && current && current.r && res.r && current.art === res.art && res.r.dir !== 'S' && !checked.has(key(res.r))) {
-    setCheck(key(res.r), true); if (navigator.vibrate) navigator.vibrate(40);
+    if (setCheck(key(res.r), true) === false) return; if (navigator.vibrate) navigator.vibrate(40);
     toast('✓ เปลี่ยนป้ายแล้ว (สแกนซ้ำ) · สแกนตัวถัดไปได้เลย'); current = null; lastScan.art = null; renderScan(); refocus(); return;
   }
   current = res;
@@ -629,7 +633,7 @@ $('#dScanForm').addEventListener('submit', e => {
   if (!byArt.has(res.art)) { if (navigator.vibrate) navigator.vibrate(40); plain('ไม่มีการปรับราคา · ไม่ต้องเปลี่ยนป้าย', name, `ART.NO ${res.art}${res.code ? ' · สแกน ' + res.code : ''}`); maybeNewer(res.art); return }
   const need = res.r && res.r.dir !== 'S' && !checked.has(key(res.r));
   if (isRescan(res.art) && need && !VIEW() && detailArt === res.art) {
-    setCheck(key(res.r), true); if (navigator.vibrate) navigator.vibrate(40); lastScan.art = null;
+    if (setCheck(key(res.r), true) === false) return; if (navigator.vibrate) navigator.vibrate(40); lastScan.art = null;
     openDetail(res.art, { text: '✓ เปลี่ยนป้ายแล้ว (สแกนซ้ำ)' }); toast('บันทึกแล้ว · สแกนตัวถัดไปได้เลย'); $('#detail').scrollTop = 0; return;
   }
   if (navigator.vibrate) navigator.vibrate(need ? [60, 40, 60] : 40);
