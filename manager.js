@@ -120,7 +120,7 @@ async function pull() {
 function liveLine() {
   const on = lastOk && Date.now() - lastOk < 70e3;
   $('#live').classList.toggle('off', !on);
-  $('#liveT').textContent = !CFG.CHECK_SHEET_URL ? 'ยังไม่ได้ตั้งค่า Google Sheet' : on ? (narrow() ? `สด ${hms(lastOk)}` : `สด · อัปเดต ${hms(lastOk)}`) : lastOk ? (narrow() ? `ขาดการเชื่อมต่อ ${hm(lastOk)}` : `ขาดการเชื่อมต่อ · ข้อมูลเมื่อ ${hm(lastOk)}`) : 'กำลังเชื่อมต่อ…';
+  $('#liveT').textContent = !CFG.CHECK_SHEET_URL ? 'ยังไม่ได้ตั้งค่า Google Sheet' : on ? (narrow() ? `สด ${hms(lastOk)}` : `สด · อัปเดต ${hms(lastOk)}`) : lastOk ? `ขาดการเชื่อมต่อ · ${hm(lastOk)}` : 'กำลังเชื่อมต่อ…';
 }
 
 // ---------- แสดงผล ----------
