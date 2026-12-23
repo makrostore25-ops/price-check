@@ -17,9 +17,13 @@ const MENU = [
   { app: 'box', h: 'กล่องเอกสาร', c: '#00549E', bg: '#DCEBFA', items: [['add', 'add', 'ลงทะเบียนกล่อง'], ['reg', 'doc', 'พิมพ์ใบคุม'], ['ship', 'ship', 'จัดส่ง Iron'], ['search', 'find', 'ค้นหาและแก้ไข'], ['dash', 'dash', 'ภาพรวมกล่องเอกสาร']] }
 ];
 const isExec = u => /^https:\/\/script\.google\.com\/.+\/exec$/.test(u);
-// ลิงก์ HHT / กล่องเอกสาร ไม่เขียนไว้ในไฟล์นี้ เพราะ repo เป็นสาธารณะ — ใส่ครั้งเดียวที่ "ตั้งค่าลิงก์" แล้วเก็บในเครื่องนั้น
+// ลิงก์ของระบบอื่น — ถ้าลิงก์เปลี่ยน แก้ที่ 2 บรรทัดนี้ที่เดียว ทุกเครื่องเปลี่ยนตาม
+const LINK = {
+  hht: 'https://script.google.com/macros/s/AKfycbxSKL66cQ17ZRX6esJDUUzndhIlknXgEA-PLDx1tW7mSJwdyYDvLEjvHEERNawRcAo-Qw/exec',
+  box: 'https://script.google.com/macros/s/AKfycbyqAtg3DV6g7VPct3nredjLSC3N5HOGxfHwuZ57myFY7xhfU9-RYZDEIJD-ewIK1nl2/exec'
+};
 const APPS = { hht: { name: 'ระบบเบิก-คืน HHT' }, box: { name: 'ระบบกล่องเอกสาร' } };
-const base = app => { if (app === 'price') return './'; const u = LS.get('sm_url_' + app) || ''; return isExec(u) ? u : '' };
+const base = app => { if (app === 'price') return './'; const u = LINK[app] || LS.get('sm_url_' + app) || ''; return isExec(u) ? u : '' };
 const TARGET = '_self';
 const urlOf = (app, k) => { const b = base(app); return !b ? '' : app === 'price' ? b + k : b + (app === 'hht' ? '?view=' : '?tab=') + k };
 const svg = (d, c) => `<svg viewBox="0 0 24 24" aria-hidden="true"${c ? ` style="color:${c}"` : ''}><path d="${d}"/></svg>`;
@@ -85,7 +89,7 @@ nav.innerHTML = `<div class="sm-top"><button class="sm-tg" type="button">${svg('
     if (g.app === SELF && SELF !== 'price') return `<button class="sm-i" type="button" title="${t}" data-go="${k}" style="--sm-on:${g.bg}">${inner}</button>`;
     return `<a class="sm-i" title="${t}" data-app="${g.app}" data-k="${k}" style="--sm-on:${g.bg}" target="${TARGET}" href="${at(urlOf(g.app, k) || '#')}">${inner}</a>`;
   }).join('')).join('')
-  + `<button class="sm-i sm-set" type="button" title="ตั้งค่าลิงก์">${svg(I.link)}<span>ตั้งค่าลิงก์</span></button>`;
+  + `<button class="sm-i sm-set" type="button" title="ตั้งค่าลิงก์"${LINK.hht && LINK.box ? ' style="display:none"' : ''}>${svg(I.link)}<span>ตั้งค่าลิงก์</span></button>`;
 const fab = document.createElement('button'); fab.className = 'sm-fab'; fab.type = 'button'; fab.setAttribute('aria-label', 'เปิดเมนู'); fab.innerHTML = svg('M4 7h16M4 12h16M4 17h16');
 const back = document.createElement('button'); back.className = 'sm-bk'; back.type = 'button'; back.setAttribute('aria-label', 'ปิดเมนู');
 document.body.prepend(nav, fab, back);
