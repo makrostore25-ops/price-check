@@ -275,8 +275,12 @@ tr:last-child td{border-bottom:0}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
+<style>
+@media(min-width:761px){.mast .in,.mast .wrap{box-sizing:border-box;max-width:none;min-height:92px;padding:18px 20px 12px;align-items:center}.logo{width:48px;height:48px;border-radius:14px}.logo svg{width:27px;height:27px}.mast h1{font-size:26px;line-height:1.25;margin:0}.mast .store,#sub{line-height:1.4}.tools .btn,.tools select,.hb{min-height:42px}.brandrow{gap:14px}.nav .wrap,main.wrap{padding-left:20px;padding-right:20px}main:not(.wrap){padding-left:20px;padding-right:20px}}
+</style>
 </head>
 <body>
+<script src="menu.js"></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V3h9l9 9-9 9-9-9z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
@@ -301,7 +305,6 @@ tr:last-child td{border-bottom:0}
   <div class="tools">
     <span class="live off" id="live"><i></i><span id="liveT">กำลังเชื่อมต่อ…</span></span>
     <select id="daySel" aria-label="เลือกวันที่ใบปรับราคา"></select>
-    <a class="btn" href="history.html" title="ดูประวัติการปรับราคาทุกสินค้า"><svg class="i"><use href="#i-hist"/></svg><span><span class="t">ประวัติ</span>ราคา</span></a>
     <button class="btn" id="exportPdf" title="สรุปรายงาน A4 แนวนอน"><svg class="i"><use href="#i-file"/></svg><span class="t">Export </span>PDF</button>
     <button class="btn" id="refresh"><svg class="i"><use href="#i-refresh"/></svg><span class="t">รีเฟรช</span></button>
   </div>

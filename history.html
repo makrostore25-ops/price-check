@@ -37,7 +37,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .hb{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;border-radius:10px;padding:0 12px;min-height:40px;font-weight:600;font-size:14px;cursor:pointer;text-decoration:none}
 .hb:hover{background:rgba(255,255,255,.2)}
 .spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
-main{display:grid;grid-template-columns:minmax(560px,1.05fr) minmax(480px,1fr);gap:20px;padding:20px 28px 28px;align-items:start;max-width:1680px;margin:0 auto}
+main{display:grid;grid-template-columns:minmax(650px,1.35fr) minmax(408px,1fr);gap:16px;padding:18px 16px 28px;align-items:start;max-width:1680px;margin:0 auto}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
 .left{display:flex;flex-direction:column;height:calc(100vh - 32px);position:sticky;top:16px;overflow:hidden}
 .tools2{padding:14px;display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--line)}
@@ -74,7 +74,18 @@ s{color:var(--faint)}.U{color:var(--up)}.D{color:var(--dn)}.w{color:var(--warn);
 .ht{margin-top:14px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .ht th{position:static}.ht td{font-size:13.5px;padding:8px}
 td.wh{font-size:13px;max-width:110px;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:1100px) and (min-width:761px){main{grid-template-columns:1fr}.left{position:static;height:auto;max-height:70vh}}
+/* ตารางซ้าย: เห็นครบทุกคอลัมน์โดยไม่ต้องเลื่อนข้าง */
+.left th,.left td{padding-left:5px;padding-right:5px}.left th:first-child,.left td:first-child{padding-left:12px}.left td{font-size:13.5px}
+@media(min-width:761px){#detail{padding:18px 16px}.ht td,.ht th{padding-left:5px;padding-right:5px}.ht td{font-size:13px}}
+.left td.wh{white-space:normal;max-width:none;overflow:visible;line-height:1.35;min-width:92px}.left td.wh .no{white-space:nowrap}
+@media(min-width:761px){#detail{container-type:inline-size}}
+@container (max-width:600px){.kp{grid-template-columns:repeat(3,minmax(0,1fr))}.kp .k.big{grid-column:1/-1}}.left td.d{line-height:1.4}
+/* ช่องรายละเอียดแคบ: วางเวลาไว้ใต้วันที่ และ % ไว้ใต้ผลต่าง เพื่อให้เห็นครบทุกค่า */
+@container (max-width:615px){.ht{display:block}.ht thead,.ht tbody{display:block}.ht tr{display:grid;grid-template-columns:84px 60px 60px 64px minmax(0,1fr);align-items:center;border-bottom:1px solid var(--line)}.ht tbody tr:last-child{border-bottom:0}
+.ht th,.ht td{border:0;padding:0 5px;white-space:normal;overflow-wrap:anywhere;background:none}.ht thead tr{background:#F3F6FB}.ht td:nth-child(n+2):nth-child(-n+4),.ht td:nth-child(5),.ht td:nth-child(6),.ht td:first-child{white-space:nowrap}
+.ht :is(th,td):nth-child(1){grid-area:1/1;padding-top:7px}.ht :is(th,td):nth-child(2){grid-area:2/1;padding-bottom:7px}.ht :is(th,td):nth-child(3){grid-area:1/2/3}.ht :is(th,td):nth-child(4){grid-area:1/3/3}.ht :is(th,td):nth-child(5){grid-area:1/4;padding-top:7px}.ht :is(th,td):nth-child(6){grid-area:2/4;padding-bottom:7px}.ht :is(th,td):nth-child(7){grid-area:1/5/3;padding-left:10px}.ht td:last-child small{display:block}}
+@media(max-width:1179px) and (min-width:761px){main{grid-template-columns:minmax(0,1fr)}.left{position:static;height:auto;max-height:70vh}}
+@media(max-width:1349px) and (min-width:761px){html:not(.sm-min) main{grid-template-columns:minmax(0,1fr)}html:not(.sm-min) .left{position:static;height:auto;max-height:70vh}}
 .dback{display:none}
 /* ---------- มือถือ ---------- */
 @media(max-width:760px){
@@ -121,14 +132,17 @@ td.wh{font-size:13px;max-width:110px;overflow:hidden;text-overflow:ellipsis}
 }
 
 </style>
+<style>
+@media(min-width:761px){.mast .in,.mast .wrap{box-sizing:border-box;max-width:none;min-height:92px;padding:18px 20px 12px;align-items:center}.logo{width:48px;height:48px;border-radius:14px}.logo svg{width:27px;height:27px}.mast h1{font-size:26px;line-height:1.25;margin:0}.mast .store,#sub{line-height:1.4}.tools .btn,.tools select,.hb{min-height:42px}.brandrow{gap:14px}.nav .wrap,main.wrap{padding-left:20px;padding-right:20px}main:not(.wrap){padding-left:20px;padding-right:20px}}
+</style>
 </head>
 <body>
+<script src="menu.js"></script>
 <header class="mast"><div class="in">
   <div class="brandrow"><div class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-6"/></svg></div>
     <div><div id="sub">กำลังโหลด…</div><h1>ประวัติการปรับราคา</h1></div></div>
   <div class="tools"><span class="live"><i></i><span id="st">พร้อม</span></span>
-    <button class="hb" id="refresh" title="ดึงไฟล์ใหม่"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span class="t">รีเฟรช</span></button>
-    <a class="hb" href="manager.html"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span class="t">หน้า</span>ผู้จัดการ</a></div>
+    <button class="hb" id="refresh" title="ดึงไฟล์ใหม่"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span class="t">รีเฟรช</span></button></div>
 </div></header>
 <main>
   <section class="panel left">
