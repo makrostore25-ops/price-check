@@ -143,6 +143,7 @@ function render() {
   const done = rows.filter(isOn), total = rows.length, p = total ? done.length / total * 100 : 0;
   const ups = rows.filter(r => r.dir === 'U'), dns = rows.filter(r => r.dir === 'D');
   const left = total - done.length;
+  const nAdm = done.filter(r => (state[key(r)] || [])[3]).length; // ติ๊กจากหน้าผู้ดูแลระบบ
 
   // hero
   const upDone = ups.filter(isOn).length, dnDone = dns.filter(isOn).length;
@@ -154,7 +155,7 @@ function render() {
   $('#legend').innerHTML = `<span><em style="background:#FF8A9B"></em>ราคาขึ้น เปลี่ยนแล้ว ${nf(upDone)}</span><span><em style="background:#7CC4FF"></em>ราคาลง เปลี่ยนแล้ว ${nf(dnDone)}</span><span><em style="background:rgba(255,255,255,.25)"></em>ยังไม่เปลี่ยน ${nf(left)}</span>`;
   const ic = id => `<span><svg class="i"><use href="#i-${id}"/></svg></span>`;
   const fig = (cls, icon, k, v, sub) => `<div class="fig ${cls}"><div class="k">${ic(icon)}${k}</div><div class="v">${v}</div><div class="d">${sub}</div></div>`;
-  $('#figs').innerHTML = fig('ok', 'check', 'เปลี่ยนแล้ว', nf(done.length), `${p.toFixed(1)}% ของทั้งหมด`)
+  $('#figs').innerHTML = fig('ok', 'check', 'เปลี่ยนแล้ว', nf(done.length), `${pctS(p)}% ของทั้งหมด` + (nAdm ? ` · สแกน ${nf(done.length - nAdm)} · Admin ${nf(nAdm)}` : ''))
     + fig('n', 'clock', 'ยังไม่เปลี่ยน', nf(left), `จาก ${nf(total)} รายการ`)
     + fig('up', 'up', 'ราคาขึ้น', `${nf(upDone)}<small> / ${nf(ups.length)}</small>`, `เหลือ ${nf(ups.length - upDone)}`)
     + fig('dn', 'down', 'ราคาลง', `${nf(dnDone)}<small> / ${nf(dns.length)}</small>`, `เหลือ ${nf(dns.length - dnDone)}`);

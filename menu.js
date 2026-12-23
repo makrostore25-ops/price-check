@@ -8,11 +8,12 @@ const I = {
   cal: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h8', time: 'M3 6h7M14 6h7M3 12h11M18 12h3M3 18h5M12 18h9',
   add: 'M4 4h16v5H4zM5 9v11h14V9M12 12v5M9.500 14.500h5', doc: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7', ship: 'M2 6h12v10H2zM14 10h4l4 3v3h-8M6 19h.01M18 19h.01',
   find: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5', dash: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  shield: 'M12 3l7 3v5c0 4.500-3 8.200-7 10-4-1.800-7-5.500-7-10V6zM9 12l2 2 4-4',
   link: 'M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.500 1.500M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.500-1.500'
 };
 // k = ส่วนที่ต่อท้ายลิงก์ของแต่ละระบบ
 const MENU = [
-  { app: 'price', h: 'ป้ายราคา', c: '#B3000C', bg: '#FBE4E6', items: [['manager.html', 'tag', 'ติดตามการเปลี่ยนป้าย'], ['history.html', 'line', 'ประวัติการปรับราคา']] },
+  { app: 'price', h: 'ป้ายราคา', c: '#B3000C', bg: '#FBE4E6', items: [['manager.html', 'tag', 'ติดตามการเปลี่ยนป้าย'], ['history.html', 'line', 'ประวัติการปรับราคา'], ['admin.html', 'shield', 'ผู้ดูแลระบบ']] },
   { app: 'hht', h: 'เครื่อง HHT', c: '#0B6B5F', bg: '#DDEFEB', items: [['dashboard', 'hht', 'สถานะเครื่อง'], ['history', 'cal', 'ประวัติการใช้งาน'], ['timeline', 'time', 'ไทม์ไลน์']] },
   { app: 'box', h: 'กล่องเอกสาร', c: '#00549E', bg: '#DCEBFA', items: [['add', 'add', 'ลงทะเบียนกล่อง'], ['reg', 'doc', 'พิมพ์ใบคุม'], ['ship', 'ship', 'จัดส่ง Iron'], ['search', 'find', 'ค้นหาและแก้ไข'], ['dash', 'dash', 'ภาพรวมกล่องเอกสาร']] }
 ];
@@ -85,7 +86,7 @@ const nav = document.createElement('nav'); nav.className = 'sm'; nav.setAttribut
 const extra = { reg: '<span class="badge" id="regBadge"></span>', ship: '<span class="sm-tag">PIN</span><span class="badge" id="shipBadge" style="margin-left:0"></span>' };
 nav.innerHTML = `<div class="sm-top"><button class="sm-tg" type="button">${svg('M4 7h16M4 12h16M4 17h16')}</button><div><b>ระบบงานสาขา 025</b><small>สุพรรณบุรี</small></div></div>`
   + MENU.map((g, n) => `<h2 class="${n ? '' : 'f'}" style="color:${g.c}">${g.h}</h2>` + g.items.map(([k, i, t]) => {
-    const inner = `${svg(I[i], g.c)}<span>${t}</span>${SELF === 'box' && g.app === 'box' ? extra[k] || '' : k === 'ship' ? '<span class="sm-tag">PIN</span>' : ''}`;
+    const inner = `${svg(I[i], g.c)}<span>${t}</span>${SELF === 'box' && g.app === 'box' ? extra[k] || '' : k === 'ship' || k === 'admin.html' ? '<span class="sm-tag">PIN</span>' : ''}`;
     if (g.app === SELF && SELF !== 'price') return `<button class="sm-i" type="button" title="${t}" data-go="${k}" style="--sm-on:${g.bg}">${inner}</button>`;
     return `<a class="sm-i" title="${t}" data-app="${g.app}" data-k="${k}" style="--sm-on:${g.bg}" target="${TARGET}" href="${at(urlOf(g.app, k) || '#')}">${inner}</a>`;
   }).join('')).join('')
