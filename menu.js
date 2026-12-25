@@ -14,22 +14,21 @@ const I = {
 };
 // k = ส่วนที่ต่อท้ายลิงก์ของแต่ละระบบ
 const MENU = [
-  { app: 'report', h: 'รายงานสาขา', c: '#004C97', bg: '#E3EEFA', items: [['overview', 'board', 'ภาพรวมสาขา']] },
+  { app: 'price', h: 'รายงานสาขา', c: '#004C97', bg: '#E3EEFA', items: [['report.html', 'board', 'ภาพรวมสาขา']] },
   { app: 'price', h: 'ป้ายราคา', c: '#B3000C', bg: '#FBE4E6', items: [['manager.html', 'tag', 'ติดตามการเปลี่ยนป้าย'], ['history.html', 'line', 'ประวัติการปรับราคา'], ['admin.html', 'shield', 'ผู้ดูแลระบบ']] },
   { app: 'hht', h: 'เครื่อง HHT', c: '#0B6B5F', bg: '#DDEFEB', items: [['dashboard', 'hht', 'สถานะเครื่อง'], ['history', 'cal', 'ประวัติการใช้งาน'], ['timeline', 'time', 'ไทม์ไลน์']] },
   { app: 'box', h: 'กล่องเอกสาร', c: '#00549E', bg: '#DCEBFA', items: [['add', 'add', 'ลงทะเบียนกล่อง'], ['reg', 'doc', 'พิมพ์ใบคุม'], ['ship', 'ship', 'จัดส่ง Iron'], ['search', 'find', 'ค้นหาและแก้ไข'], ['dash', 'dash', 'ภาพรวมกล่องเอกสาร']] }
 ];
 const isExec = u => /^https:\/\/script\.google\.com\/.+\/exec$/.test(u);
-// ลิงก์ของระบบอื่น — ถ้าลิงก์เปลี่ยน แก้ที่ 3 บรรทัดนี้ที่เดียว ทุกเครื่องเปลี่ยนตาม
+// ลิงก์ของระบบอื่น — ถ้าลิงก์เปลี่ยน แก้ที่ 2 บรรทัดนี้ที่เดียว ทุกเครื่องเปลี่ยนตาม
 const LINK = {
   hht: 'https://script.google.com/macros/s/AKfycbxSKL66cQ17ZRX6esJDUUzndhIlknXgEA-PLDx1tW7mSJwdyYDvLEjvHEERNawRcAo-Qw/exec',
-  box: 'https://script.google.com/macros/s/AKfycbyqAtg3DV6g7VPct3nredjLSC3N5HOGxfHwuZ57myFY7xhfU9-RYZDEIJD-ewIK1nl2/exec',
-  report: 'https://claude.ai/artifact/2nz4WkAgU1NkKvuTshPUw2'  // ภาพรวมสาขา (เปิดแท็บใหม่)
+  box: 'https://script.google.com/macros/s/AKfycbyqAtg3DV6g7VPct3nredjLSC3N5HOGxfHwuZ57myFY7xhfU9-RYZDEIJD-ewIK1nl2/exec'
 };
 const APPS = { hht: { name: 'ระบบเบิก-คืน HHT' }, box: { name: 'ระบบกล่องเอกสาร' } };
-const base = app => { if (app === 'price') return './'; if (app === 'report') return LINK.report; const u = LINK[app] || LS.get('sm_url_' + app) || ''; return isExec(u) ? u : '' };
+const base = app => { if (app === 'price') return './'; const u = LINK[app] || LS.get('sm_url_' + app) || ''; return isExec(u) ? u : '' };
 const TARGET = '_self';
-const urlOf = (app, k) => { const b = base(app); return !b ? '' : app === 'report' ? b : app === 'price' ? b + k : b + (app === 'hht' ? '?view=' : '?tab=') + k };
+const urlOf = (app, k) => { const b = base(app); return !b ? '' : app === 'price' ? b + k : b + (app === 'hht' ? '?view=' : '?tab=') + k };
 const svg = (d, c) => `<svg viewBox="0 0 24 24" aria-hidden="true"${c ? ` style="color:${c}"` : ''}><path d="${d}"/></svg>`;
 const at = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const root = document.documentElement, phone = matchMedia('(max-width:760px)');
@@ -91,7 +90,7 @@ nav.innerHTML = `<div class="sm-top"><button class="sm-tg" type="button">${svg('
   + MENU.map((g, n) => `<h2 class="${n ? '' : 'f'}" style="color:${g.c}">${g.h}</h2>` + g.items.map(([k, i, t]) => {
     const inner = `${svg(I[i], g.c)}<span>${t}</span>${SELF === 'box' && g.app === 'box' ? extra[k] || '' : k === 'ship' || k === 'admin.html' ? '<span class="sm-tag">PIN</span>' : ''}`;
     if (g.app === SELF && SELF !== 'price') return `<button class="sm-i" type="button" title="${t}" data-go="${k}" style="--sm-on:${g.bg}">${inner}</button>`;
-    return `<a class="sm-i" title="${t}" data-app="${g.app}" data-k="${k}" style="--sm-on:${g.bg}" target="${g.app === 'report' ? '_blank" rel="noopener' : TARGET}" href="${at(urlOf(g.app, k) || '#')}">${inner}</a>`;
+    return `<a class="sm-i" title="${t}" data-app="${g.app}" data-k="${k}" style="--sm-on:${g.bg}" target="${TARGET}" href="${at(urlOf(g.app, k) || '#')}">${inner}</a>`;
   }).join('')).join('')
   + `<button class="sm-i sm-set" type="button" title="ตั้งค่าลิงก์"${LINK.hht && LINK.box ? ' style="display:none"' : ''}>${svg(I.link)}<span>ตั้งค่าลิงก์</span></button>`;
 const fab = document.createElement('button'); fab.className = 'sm-fab'; fab.type = 'button'; fab.setAttribute('aria-label', 'เปิดเมนู'); fab.innerHTML = svg('M4 7h16M4 12h16M4 17h16');
