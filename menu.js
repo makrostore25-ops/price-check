@@ -205,6 +205,68 @@ body:has(.u-gz:not([hidden])) #lede{display:none}
 #gate{background:linear-gradient(225deg,#2f86dc 0%,#0c4f9e 32%,#08306b 100%)!important}.gbox{border-radius:22px!important;background:#fff!important}.gtop{background:#fff!important;color:#13213a!important;box-shadow:inset 0 5px 0 #ffc02e!important;padding-top:26px!important}.gin input{background:#fff!important}
 @media(max-width:760px){.nav{margin:14px 0 0!important}.nav .wrap{padding:12px 14px 8px 118px!important}main.wrap{margin:0!important;padding:6px 14px 40px!important;border-radius:0}.mast .ttl{padding-left:58px!important}}
 @media(min-width:761px){.toc{flex-wrap:wrap}}@media(max-width:640px){.sechead{padding-right:92px!important}}
+/* ===== ปรับตาม UI/UX Pro Max: อ่านง่าย กดง่าย ลดของซ้ำ ===== */
+.nav .wrap{display:flex!important;flex-wrap:wrap!important;gap:8px 14px!important;align-items:center}
+.toc{flex:1 1 100%;min-width:0;width:100%;flex-wrap:nowrap!important;gap:5px!important;overflow-x:auto;scrollbar-width:none}.toc::-webkit-scrollbar{display:none}
+.toc a{padding:7px 10px!important;min-height:36px;box-sizing:border-box;display:inline-flex!important;align-items:center;flex:none;white-space:nowrap}.toc a b{min-width:0!important;width:auto!important;height:auto!important;padding:0!important;background:none!important;font-size:13.5px!important;margin:0!important}.toc a.on b{background:none!important;color:#ffc02e!important}
+.divsw{gap:6px!important}.divsw>span{font-size:14px!important;color:#516079!important}.divsw button{min-height:36px!important;font-size:14px!important;padding:0 14px!important}
+/* หัวหมวด */
+.sec{padding-top:6px!important;padding-bottom:26px!important;border-bottom:0!important}
+.sechead{margin-top:14px!important;margin-bottom:14px!important;padding:12px 18px!important;gap:0 16px!important;align-items:center!important}#s1 .sechead{margin-top:46px!important;padding-right:170px!important}
+.sechead h2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:20px!important}.sechead h2 .rico{margin:0!important}.sechead p:not(.ncl){margin-top:4px!important;font-size:14.5px!important}
+.secno{width:42px!important;height:42px!important;font-size:23px!important;border-radius:12px!important}
+.ndb{font-size:13px!important;min-height:30px!important;padding:0 11px!important;font-weight:500!important}
+.sub{margin:22px 0 10px!important;padding:9px 14px!important;background:#e7f0fa!important}.sub h3{font-size:17px!important;display:inline-flex!important;flex-wrap:wrap;align-items:center;gap:4px 8px}.sub h3 .rico{margin:0!important}.dtag{font-size:13px!important;margin-left:0!important}.sub .note:not(.ncl){font-size:14px!important;line-height:1.6}
+/* ข้อสรุปและตัวเลขหลัก */
+#lede{font-size:18px!important;line-height:1.6!important;color:#13213a!important;font-weight:600!important;margin:0 0 14px!important;max-width:none!important}
+#figs{grid-template-columns:repeat(6,minmax(0,1fr))!important;margin:0 0 16px!important}#figs .fig .k{font-size:14px!important;color:#516079!important}#figs .fig .v{font-size:27px!important;font-weight:700!important;line-height:1.35!important}#figs .fig .d{font-size:13.5px!important;color:#516079!important;display:flex;flex-wrap:wrap;gap:3px 7px;align-items:center}
+main .chip{font-size:13px!important}
+.todog{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important;gap:12px!important}.todog a{max-width:none!important;width:auto!important;padding:11px 15px!important}.todog a span{font-size:14.5px!important;color:#13213a!important;line-height:1.45!important}.todog a b{font-size:26px!important}.todog a small{font-size:13.5px!important;color:#516079!important}.todoh{font-size:18px!important}
+.dcards .dcard :is(.scp,.scly,.scs){font-size:13.5px!important}.dcards .dcard .scn{font-size:17px!important}.dcards .dcard .scv{font-size:25px!important}.dcards .dcard .scg{font-size:14px!important;gap:6px 14px!important}.dcards .dcard .scg small{font-size:13.5px!important}
+/* ตาราง: หัวน้ำเงินทึบเหมือนหน้าอื่น ตัวหนังสือใหญ่ขึ้น สีพื้นอ่อนลงให้ตัวเลขเด่น */
+main .tw{border-color:#d9e3ef!important;box-shadow:0 10px 26px -18px rgba(8,48,107,.38)}
+main .dt{font-size:13.5px!important}main .dt td{padding:8px 7px!important;border-bottom-color:#e6edf5!important;font-variant-numeric:tabular-nums}main .dt th{padding:9px 7px!important;font-size:13px!important}
+main .dt :is(th,td):first-child{padding-left:14px!important}main .dt tr:is(.sub1,.subrow) td:first-child{padding-left:30px!important}main .dt tr.sub2 td:first-child{padding-left:46px!important}main .dt :is(th,td):last-child{padding-right:14px!important}
+main .dt thead th{background:#0b4f9e!important;color:#fff!important;border-bottom:0!important;font-weight:600!important}main .dt thead th *{color:inherit!important}main .dt thead th.rk{color:#fff!important}
+main .dt thead th:is(.stk,.sdh,.nbs,.itc,.t2oo,.sortc,.avgc,.smc){background:#08306b!important;box-shadow:none!important}
+main .dt thead th.stkx{background:#08306b!important;color:#ffc02e!important;box-shadow:none!important}main .dt td:is(.stkx,.avgc){box-shadow:none!important;font-size:inherit!important}main .dt td.stkx{background:#e7f0fa!important;color:#08306b!important}main .dt td.avgc{background:transparent!important}main .dt thead th.stk{color:#ffc02e!important}
+main .dt td.barc{min-width:90px!important}
+main .dt :is(.dim,.rk,small){color:#5d6b82!important}main .dt td :is(small,.tag){font-size:12.5px!important}
+main .dt tr.agerow td{background:color-mix(in srgb,var(--ac) 5%,#fff)}main .dt tr.oorow td{background:color-mix(in srgb,#c8102e 7%,#fff)}main .dt tr.p7row td{background:color-mix(in srgb,#ffc02e 16%,#fff)}main .dt :is(tr.agerow,tr.oorow,tr.p7row):hover td{background:#eaf1f9}
+main .dt td.stk{background:#eaf1f9!important;color:#08306b;box-shadow:none!important}
+main .dt td.itc{background:transparent}main .dt tfoot td,main .dt tr.tot td{background:#ffedbf!important}
+main .dt tbody td.desc{min-width:160px;max-width:230px;white-space:normal!important;overflow:visible;line-height:1.4}
+/* ตารางสินค้า 13 คอลัมน์ขึ้นไป */
+main .tw.u-w .dt{font-size:13px!important}main .tw.u-w .dt td{padding:7px 5px!important}main .tw.u-w .dt th{padding:8px 5px!important;font-size:12.5px!important}
+/* ปุ่ม */
+main .seg button{min-height:34px!important;font-size:14px!important;padding:0 12px!important}main .seg .rpal{font-size:13px!important}main :is(.jump,.blktog,.btn2,.t2cg button,.chips button,.t2nsel button,.pgb,#riskPgSel){min-height:34px!important;font-size:13.5px!important}main .prbtn{min-height:36px!important;font-size:14px!important;padding:0 14px!important;background:#fff!important;border:1px solid #0b4f9e!important;color:#0b4f9e!important;border-radius:12px!important}main .prbtn:hover{background:#0b4f9e!important;color:#fff!important}
+main :is(.fztog,.octog){min-width:26px;min-height:26px}main tr.clk:hover td{background:#eaf1f9!important}
+main .sub :is(.seg,.prbtn,.ndb){margin-left:0!important;margin-right:0!important}main .sub{gap:8px!important}main .sub>div:first-child{margin-right:auto}main .sub .seg button{padding:0 9px!important}
+@media(min-width:761px) and (max-width:1420px){main .tw.u-w .dt{font-size:12.5px!important}main .tw.u-w .dt td,main .tw.u-w .dt th{padding-left:3px!important;padding-right:3px!important}main .dt{font-size:13px!important}.toc a{padding:7px 8px!important}main .dt td.desc{min-width:130px!important}}
+main .dt tr:is(.fzrow,.subrow) td{font-size:13px!important}main .dt td b{font-size:inherit!important}main .dt :is(.agebadge,.t2ag,.ogp){font-size:12.5px!important}main .bb :is(small,em),main .dcards .dcard :is(.scg *,.scm .scp,.scs b){font-size:13px!important}main .t2cs .t2b,main .t2rhd span,main .t2cg .t2cgl,main .t2kp small,main .t2pr small,main .t2pn small,main .t2pc small,main .t2pc .t2pd,main .t2tot small,main .t2cg small{font-size:12.5px!important}main .ndb span{font-size:11px!important}
+@media(max-width:1180px){#figs{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(min-width:761px){main .tw.u-over{overflow-x:auto!important}}
+@media(max-width:760px){
+  .nav .wrap{padding:12px 14px 8px!important;transition:none}.nav.u-stuck .wrap{padding-left:122px!important}.nav.u-stuck .divsw{display:none!important}
+  .divsw>span{display:none}
+  #s1 .sechead{margin-top:34px!important;padding-right:96px!important}.sechead{margin-top:10px!important;padding:12px 14px!important}.sechead h2{font-size:18px!important}
+  #lede{font-size:17px!important}#figs{grid-template-columns:repeat(2,minmax(0,1fr))!important}#figs .fig .v{font-size:24px!important}.todog{grid-template-columns:minmax(0,1fr)!important}
+  main :is(.seg button,.jump,.blktog,.btn2,.t2cg button,.chips button,.t2nsel button,.pgb,#riskPgSel,.prbtn){min-height:40px!important}
+  main .dt td:first-child.l,main .dt th:first-child.l{position:sticky;left:0;z-index:2}main .dt td:first-child.l{background:#fff;box-shadow:1px 0 0 #d9e3ef}
+}
+/* เก็บรายละเอียด */
+:is(#_,main) .dt thead th,:is(#_,main) .dt thead th *{color:#fff!important}:is(#_,main) .dt thead th{background:#0b4f9e!important;box-shadow:none!important}:is(#_,main) .dt thead th:is(.stkx,.stk,.avgc,.sortc){background:#08306b!important}:is(#_,main) .dt thead th:is(.stkx,.stk){color:#ffc02e!important}:is(#_,main) .dt thead th .adot{color:transparent!important}
+main .dt td.avgc{background:#f3f8fd!important}
+.sechead p.ncl:not(.nopen),.sub .note.ncl:not(.nopen){display:none!important}.sechead p.nopen{margin:8px 0 2px!important;font-size:14.5px!important;line-height:1.6;color:#fff!important}.sub .note.nopen{margin:8px 0 2px!important;font-size:14px!important;line-height:1.6}
+.sechead h2,.sub h3{display:block!important}:is(.sechead h2,.sub h3) .rico{display:inline-flex!important;vertical-align:-6px;margin:0 8px 0 0!important}.sechead h2 .ndb{margin-left:10px!important;vertical-align:2px}.sub h3 .dtag{margin-left:8px!important}.todoh .dtag{margin-left:8px!important}.nav{border-bottom:0!important}
+:is(#_,main) .tw.u-w .dt :is(th,td):first-child{padding-left:12px!important}:is(#_,main) .tw.u-w .dt tr:is(.sub1,.subrow) td:first-child{padding-left:28px!important}
+:is(#_,main) .tw.u-half .dt{font-size:12.5px!important}:is(#_,main) .tw.u-half .dt :is(th,td){padding-left:4px!important;padding-right:4px!important;font-size:12.5px!important}:is(#_,main) .tw.u-half .dt :is(th,td):first-child{padding-left:10px!important}:is(#_,main) .tw.u-half .dt :is(th,td):last-child{padding-right:10px!important}
+@media(min-width:761px){main .dt .jump{min-height:28px!important}}
+.sub h3{display:inline-block!important;margin:0 10px 0 0!important;vertical-align:middle}.sub .ndb{vertical-align:middle}:is(.sechead h2,.sub h3) .rico{align-items:center!important;justify-content:center!important}:is(.sechead h2,.sub h3) .rico svg{margin:0!important;position:static!important;display:block}
+.nav,.nav .wrap,.nav .divsw{border-bottom:0!important;box-shadow:none!important}
+:is(#_,main) .tw#shkDept .dt :is(th,td){padding-left:2px!important;padding-right:4px!important}:is(#_,main) .tw#shkDept .dt :is(th,td):first-child{padding-left:12px!important}
+.nav~main.wrap{margin-top:-2px!important;position:relative;z-index:0}
+.sechead{padding-right:176px!important}@media(max-width:760px){.sechead{padding-right:96px!important}}
 `;
 const ui = document.createElement('style'); ui.id = 'ui60';
 ui.textContent = '@media screen{' + LOOK + (page === 'report' ? REPORT : PRICE + (page === 'history' ? HIST : '')) + '}';
@@ -341,8 +403,10 @@ if (PAGE === 'history') {
 
 if (PAGE === 'report') {
   R.setAttribute('data-theme', 'light'); // หน้าอื่นเป็นพื้นสว่างทั้งหมด
-  const g = afterMast();
-  watch([$('#lede'), D.body], () => { const l = $('#lede'); put(g, D.body.classList.contains('gated') || !tx(l) ? '' : `<h2>${[...l.childNodes].map(c => c.nodeType === 1 && /up|down/.test(c.className) ? `<b>${E(c.textContent)}</b>` : E(c.textContent)).join('')}</h2>`); if (!g.hidden) intro() });
+  const nav = $('.nav'), stuck = () => nav.classList.toggle('u-stuck', nav.getBoundingClientRect().top <= 0 && scrollY > 0); addEventListener('scroll', stuck, { passive: true });
+  watch([$('main')], () => { if (D.body.classList.contains('gated')) return;
+    $$('main .tw').forEach(t => { const q = $('table', t); if (!q || !t.clientWidth) return; const n = Math.max(0, ...[...q.rows].slice(0, 3).map(r => r.cells.length)), w = n >= 13; if (t.classList.contains('u-w') !== w) t.classList.toggle('u-w', w); const f = innerWidth > 760 && t.clientWidth < 700; if (t.classList.contains('u-half') !== f) t.classList.toggle('u-half', f); const o = innerWidth > 760 && q.offsetWidth > t.clientWidth + 1; if (t.classList.contains('u-over') !== o) t.classList.toggle('u-over', o) });
+    if (tx('#lede')) intro() });
 }
 })();
 });
