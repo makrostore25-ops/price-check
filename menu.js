@@ -170,7 +170,6 @@ main>.u-gt{margin-top:16px}
 @media(max-width:760px){.nav,.nav+.wrap{margin-left:0!important;margin-right:0!important}.nav .wrap,.nav+.wrap{padding-left:14px!important;padding-right:14px!important}.nav{position:static!important}.figs{grid-template-columns:repeat(2,minmax(0,1fr))!important}.mast .tools{gap:8px!important}.mast .tools .live{flex:1 1 90px!important;min-width:0}.mast .tools :is(.btn,.hb){padding:0 11px!important}.mast .tools select{padding:0 8px!important;min-width:0}.mast+.wrap,.u-gz+.wrap{padding:0 14px!important}main{margin:14px 0 0!important;border-radius:26px 26px 0 0}main.wrap{padding:18px 14px 30px!important}.nav~main.wrap{border-radius:0}}
 @media(min-width:761px){.mast~main{min-height:calc(100dvh - 120px)}}
 `, HIST = `main{padding:18px 20px 26px!important}
-@media(min-width:761px){main{grid-template-rows:auto auto 1fr}}
 .panel{background:#fff!important;border:1px solid #d9e3ef!important;border-radius:18px!important;box-shadow:0 10px 26px -18px rgba(8,48,107,.38)!important}
 .u-kp{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;font-family:var(--font)}
 .u-kp>*{display:block;text-align:left;background:rgba(255,255,255,.86);border:1px solid #d9e3ef;border-radius:18px;box-shadow:0 10px 26px -18px rgba(8,48,107,.38);padding:10px 16px 12px;color:#13213a;font:inherit;line-height:1.35}
@@ -320,17 +319,7 @@ if (PAGE === 'box') {
   });
 }
 
-if (PAGE === 'manager') {
-  const g = afterMast(), gt = make('u-gt'); $('#s2').before(gt);
-  watch([$('#main')], () => {
-    if ($('#main').hidden) return put(g, '');
-    const left = num((tx('#legend').match(/ยังไม่เปลี่ยน\s*([\d,]+)/) || [''])[0]), p = parseFloat(tx('#ringPct')) || 0;
-    sum(g, left ? `ยังไม่เปลี่ยนป้าย <b>${nf(left)} รายการ</b>` : 'เปลี่ยนป้ายครบทุกรายการแล้ว', `เปลี่ยนแล้ว <b>${E(tx('#ringPct'))}</b>`, p);
-    const lag = $$('.dcard').map((e, i) => ({ i, n: tx('.n', e), p: parseFloat(tx('.p', e)) || 0, r: tx($('.r', e).firstElementChild || $('.r', e)) })).filter(x => x.p < 100).sort((a, b) => a.p - b.p).slice(0, 4);
-    todo(gt, 'แผนกที่ต้องเร่ง', lag.map(x => `<button type="button" class="gi" data-i="${x.i}"><b>${E(x.n)}</b><span>${E(x.r)}</span><span><em>เปลี่ยนแล้ว ${x.p}%</em></span></button>`)); intro('.fig .v');
-  });
-  gt.addEventListener('click', e => { const b = e.target.closest('[data-i]'), c = b && $$('.dcard')[+b.dataset.i]; if (c) c.click() }); // เหมือนแตะการ์ดแผนก
-}
+if (PAGE === 'manager') watch([$('#main')], () => { if (!$('#main').hidden) intro('.fig .v') });
 
 if (PAGE === 'admin') {
   const g = afterMast();
@@ -338,25 +327,16 @@ if (PAGE === 'admin') {
 }
 
 if (PAGE === 'history') {
-  const g = afterMast(), kp = make('u-kp'), gt = make('u-gt'); $('main').prepend(kp, gt);
-  const set = (id, v) => { const s = $('#' + id); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })) }; // ใช้ตัวกรองเดิมของหน้า
   const line = x => { const L = x.L, p = pct(L); return { a: x.art, n: x.desc, s: `${x.art} · ${divCode(x.div)}`, pr: `${fmt(L.o)} → ${fmt(L.n)}`, p, c: L.dir === 'U' ? 'r' : 'd', t: `${L.dir === 'U' ? '▲' : '▼'} ${Math.abs(p).toFixed(1)}%` } };
   const draw = () => {
     const T = items.filter(x => x.today); if (!T.length) return;
-    const last = [...DAYS.keys()].sort((a, b) => dnum(b).localeCompare(dnum(a)))[0], known = whoDays.has(last), wait = T.filter(x => !whoOf(x.L)), chk = T.filter(x => abn(x.L)), up = T.filter(x => x.L.dir === 'U').length;
-    const done = T.length - wait.length, pc = Math.floor(done / T.length * 1000) / 10;
-    sum(g, known ? wait.length ? `ยังไม่เปลี่ยนป้ายอีก <b>${nf(wait.length)} รายการ</b> จากที่ปรับราคาวันล่าสุด ${nf(T.length)} รายการ` : `เปลี่ยนป้ายครบ ${nf(T.length)} รายการแล้ว` : `ปรับราคาวันล่าสุด <b>${nf(T.length)} รายการ</b>`, known ? `เปลี่ยนแล้ว <b>${pc}%</b>` : '', known ? pc : null);
-    const on = F.when === 'abn' && !F.dir ? 'c' : F.when === 'today' && F.dir ? F.dir : F.when === 'today' && !F.dir ? 'a' : '', B = (k, c, l, n) => `<button type="button" data-k="${k}" aria-pressed="${on === k}"><span>${l}</span><b class="${c}">${nf(n)}</b></button>`;
-    put(kp, B('a', '', 'ปรับราคาทั้งหมด', T.length) + B('U', 'u', 'ราคาขึ้น', up) + B('D', 'd', 'ราคาลง', T.length - up) + `<div><span>ยังไม่เปลี่ยนป้าย</span><b class="w">${known ? nf(wait.length) : '–'}</b></div>` + B('c', 'w', `ควรตรวจสอบ (เกิน ${CFG.ABNORMAL_PCT}%)`, chk.length));
-    const by = (a, b) => Math.abs(pct(b.L)) - Math.abs(pct(a.L)), w = known ? chk.filter(x => !whoOf(x.L)).sort(by) : [];
-    todo(gt, `ต้องทำก่อน: ราคาเปลี่ยนเกิน ${CFG.ABNORMAL_PCT}% และยังไม่เปลี่ยนป้าย <b>${nf(w.length)}</b>`, w.slice(0, 4).map(line).map(x => `<button type="button" class="gi" data-a="${x.a}"><b>${E(x.n)}</b><span>${E(x.s)}</span><span>${x.pr} <em class="${x.c}">${x.t}</em></span></button>`));
+    const by = (a, b) => Math.abs(pct(b.L)) - Math.abs(pct(a.L));
     const em = $('#detail .empty'); if (em && !matchMedia('(max-width:760px)').matches) { let m = $('#detail .u-mv'); if (!m) { m = make('u-mv', 'div'); em.after(m) } put(m, '<h3>สินค้าที่ราคาเปลี่ยนมากสุด</h3>' + T.slice().sort(by).slice(0, 8).map(line).map(x => `<button type="button" data-a="${x.a}"><span><b>${E(x.n)}</b><small>${E(x.s)} · ${x.pr}</small></span><em class="${x.c}">${x.t}</em></button>`).join('')) }
-    intro('.u-kp b');
+    intro();
   };
   watch([$('#tb'), $('#sub')], () => { draw(); const s = $('.chart .h span'); if (s && s.textContent.includes('จุดเขียว')) s.textContent = 'จุดแดง = ขึ้น · จุดน้ำเงิน = ลง' });
   new MutationObserver(() => { const s = $('.chart .h span'); if (s && s.textContent.includes('จุดเขียว')) s.textContent = 'จุดแดง = ขึ้น · จุดน้ำเงิน = ลง' }).observe($('#detail'), { childList: true });
-  kp.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; set('fWhen', k === 'c' ? 'abn' : 'today'); set('fDir', k === 'U' || k === 'D' ? k : '') });
-  const open = e => { const b = e.target.closest('[data-a]'); if (b) show(+b.dataset.a) }; gt.addEventListener('click', open); $('#detail').addEventListener('click', e => { if (e.target.closest('.u-mv')) open(e) });
+  const open = e => { const b = e.target.closest('[data-a]'); if (b) show(+b.dataset.a) }; $('#detail').addEventListener('click', e => { if (e.target.closest('.u-mv')) open(e) });
 }
 
 if (PAGE === 'report') {
