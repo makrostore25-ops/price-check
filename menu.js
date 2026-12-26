@@ -26,7 +26,7 @@ const LINK = {
   box: 'https://script.google.com/macros/s/AKfycbyqAtg3DV6g7VPct3nredjLSC3N5HOGxfHwuZ57myFY7xhfU9-RYZDEIJD-ewIK1nl2/exec'
 };
 const APPS = { hht: { name: 'ระบบเบิก-คืน HHT' }, box: { name: 'ระบบกล่องเอกสาร' } };
-const base = app => { if (app === 'price') return './'; const u = LINK[app] || LS.get('sm_url_' + app) || ''; return isExec(u) ? u : '' };
+const base = app => app === 'price' ? './' : app + '.html';   // หน้า HHT และกล่องเอกสารอยู่ใน GitHub ด้วยกันแล้ว (ลิงก์ด้านบนเก็บไว้ใช้เป็นหน้าสำรอง)
 const TARGET = '_self';
 const urlOf = (app, k) => { const b = base(app); return !b ? '' : app === 'price' ? b + k : b + (app === 'hht' ? '?view=' : '?tab=') + k };
 const svg = (d, c) => `<svg viewBox="0 0 24 24" aria-hidden="true"${c ? ` style="color:${c}"` : ''}><path d="${d}"/></svg>`;
@@ -309,7 +309,7 @@ if (PAGE === 'hht') {
 if (PAGE === 'box') {
   const g = afterMast();
   watch([$('main'), $('.sm')], () => {
-    const t = (D.body.className, $$('section[id^=tab-]').find(s => !s.classList.contains('hide')) || {}).id; if (!t || tx('#loadMsg')) return put(g, '');
+    const t = (D.body.className, $$('section[id^=tab-]').find(s => !s.classList.contains('hide')) || {}).id; if (!t || tx('#loadMsg') || !$('#aDept option')) return put(g, '');
     const n = s => num(tx(s)), b = (x, u) => `<b>${nf(x)} ${u || 'กล่อง'}</b>`;
     if (t === 'tab-add') sum(g, n('#qCount') ? `มีป้ายรอพิมพ์ ${b(n('#qCount'))}` : 'ไม่มีป้ายรอพิมพ์', 'กรอกข้อมูลกล่อง กดบันทึก แล้วพิมพ์ป้ายทีเดียว');
     if (t === 'tab-reg') sum(g, `พร้อมพิมพ์ใบคุม ${b(n('#rCount'))} ยังไม่ได้ยิง HHT ${b(n('#nCount'))}`, 'ต้องยิงจับคู่ Code ก่อนจึงพิมพ์ใบคุมได้');
