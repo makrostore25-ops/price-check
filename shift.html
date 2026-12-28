@@ -90,7 +90,7 @@ details{border-top:1px solid #d9e3ef;margin-top:6px}summary{min-height:48px;disp
 <header class="mast"><div class="wrap"><div class="brandrow"><div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg></div><div><div class="store" id="src">ข้อความตารางกะทีมบริหาร</div><h1 id="ttl">สรุปกะรายวัน</h1></div></div>
 <div class="tools" id="tools" hidden><span class="hint" id="st" role="status"></span><button class="hb" id="ref" type="button">รีเฟรช</button><button class="hb" id="lock" type="button">ออก</button></div></div></header>
 <main class="sh">
-<section class="c" id="gate"><h2>ใส่ PIN เพื่อดูตารางกะ</h2><p class="mu">ข้อมูลมีชื่อพนักงานและวันลา</p><form id="gf"><label for="pin" class="vh">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required><button class="b p" id="go">เข้าใช้งาน</button></form><p class="er" id="ge" role="alert"></p></section>
+<section class="c" id="gate"><h2>ใส่ PIN เพื่อดูตารางกะ</h2><p class="mu">ใช้ PIN เดียวกับภาพรวมสาขา</p><form id="gf"><label for="pin" class="vh">PIN</label><input id="pin" type="password" autocomplete="off" maxlength="64" required><button class="b p" id="go">เข้าใช้งาน</button></form><p class="er" id="ge" role="alert"></p></section>
 <div class="sk" id="sk" hidden></div>
 <div id="app" hidden>
 <div id="warn" hidden></div>
@@ -120,6 +120,7 @@ details{border-top:1px solid #d9e3ef;margin-top:6px}summary{min-height:48px;disp
 <dialog id="im" aria-labelledby="imt"><h2 id="imt"></h2><div id="imb"></div><label class="ck" id="imc"><input type="checkbox" id="imx"><span></span></label><div class="eb"><button class="b" id="imn" type="button">ยกเลิก</button><button class="b p" id="imy" type="button">นำเข้า</button></div></dialog>
 <div id="tip" aria-hidden="true" hidden></div>
 <div id="toast" role="status" hidden></div>
+<script src="report-config.js"></script>
 <script>
 {
 /* ลิงก์ /exec ของ Apps Script "ตารางกะ" */
@@ -157,11 +158,21 @@ const text = () => {
   return o;
 };
 /* ---- ติดต่อ Apps Script ---- */
-async function call(o) {
-  if (!/^https?:/.test(API)) throw new Error('ยังไม่ได้ใส่ลิงก์ Web app ในไฟล์ shift.html');
-  let r, t; try { r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ token: tok }, o)) }); t = await r.text() } catch (e) { throw new Error('ติดต่อ Google ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่') }
+/* PIN เดียวกับภาพรวมสาขา: ใส่ที่หน้าไหนก่อนก็ได้ (จำไว้เฉพาะแท็บนี้) */
+const RT = 'st25_report_token', rep = v => { try { if (v === undefined) return sessionStorage.getItem(RT); v ? sessionStorage.setItem(RT, v) : sessionStorage.removeItem(RT) } catch (e) { return null } };
+async function post(url, o) {
+  let r, t; try { r = await fetch(url, { method: 'POST', body: JSON.stringify(o) }); t = await r.text() } catch (e) { throw new Error('ติดต่อ Google ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่') }
   let j; try { j = JSON.parse(t) } catch (e) { throw new Error('ยังต่อกับ Google Sheet ไม่ได้ ตรวจว่า Deploy แล้ว') }
-  if (!j.ok) { const x = new Error(j.error || 'เกิดข้อผิดพลาด'); x.auth = j.code === 'auth'; throw x } return j;
+  if (!j.ok) { const x = new Error(j.error || 'เกิดข้อผิดพลาด'); x.code = j.code; x.auth = j.code === 'auth' || j.code === 'report'; throw x } return j;
+}
+async function sso(ld) {
+  try { const j = await post(API, { action: 'sso', report: rep(), load: ld ? 1 : 0 }); keep(j.token); return j }
+  catch (e) { if (e.code === 'report') rep(null); else if (e.auth) throw new Error('ยังไม่ได้อัปเดตโค้ด Apps Script ของตารางกะ'); throw e }
+}
+async function call(o, again) {
+  const ld = o.action === 'load'; if (!tok && rep()) { const j = await sso(ld); if (ld && j.db) return j }
+  try { return await post(API, Object.assign({ token: tok }, o)) }
+  catch (e) { if (!e.auth || again || !rep()) throw e; keep(null); return call(o, true) }
 }
 const hm = () => new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
 let tt; const toast = (m, act, fn) => { clearTimeout(tt); $('toast').innerHTML = `<span>${E(m)}</span>` + (act ? `<button type="button">${E(act)}</button>` : ''); $('toast').style.paddingRight = act ? '' : '18px'; if (act) $('toast').lastChild.onclick = () => { $('toast').hidden = true; fn() }; $('toast').hidden = false; tt = setTimeout(() => $('toast').hidden = true, act ? 8000 : 4000) };
@@ -288,8 +299,8 @@ async function goto_(n) {   // ข้ามเดือนได้ถ้าม�
   const m = DB.months[k + (n < 1 ? -1 : 1)]; if (!m) return; await load(m); if (DB && DB.month === m) { d = n < 1 ? N() : 1; draw(true) }
 }
 /* ---- ปุ่ม ---- */
-$('gf').onsubmit = async e => { e.preventDefault(); $('go').disabled = true; $('go').textContent = 'กำลังตรวจ…'; $('ge').textContent = ''; try { const j = await call({ action: 'login', pin: $('pin').value.trim() }); keep(j.token); $('gate').hidden = true; $('sk').hidden = false; await load() } catch (x) { gate(x.message); $('pin').focus() } $('go').disabled = false; $('go').textContent = 'เข้าใช้งาน' };
-$('lock').onclick = () => { call({ action: 'logout' }).catch(() => {}); gate('') };
+$('gf').onsubmit = async e => { e.preventDefault(); $('go').disabled = true; $('go').textContent = 'กำลังตรวจ…'; $('ge').textContent = ''; try { const j = await post(String(window.REPORT_API || '').trim(), { action: 'login', pin: $('pin').value }); rep(j.token); keep(null); $('gate').hidden = true; $('sk').hidden = false; await load() } catch (x) { gate(x.message); $('pin').focus() } $('go').disabled = false; $('go').textContent = 'เข้าใช้งาน' };
+$('lock').onclick = () => { post(API, { action: 'logout', token: tok }).catch(() => {}); rep(null); try { Object.keys(sessionStorage).filter(k => k.startsWith('st25_map')).forEach(k => sessionStorage.removeItem(k)) } catch (e) {} gate('') };
 $('ref').onclick = () => load();
 $('days').onclick = e => { const b = e.target.closest('button'); if (b) { d = +b.dataset.d; draw(false) } };
 $('prev').onclick = () => goto_(d - 1); $('next').onclick = () => goto_(d + 1);
@@ -447,7 +458,8 @@ const mq = matchMedia('(max-width:760px)'), place = () => $(mq.matches ? 'cpM' :
 const poll = () => { if (DB && !$('im').open && !$('qk').open && tok && !document.hidden && !pend && !Object.keys(wait).length && !/SELECT|INPUT/.test((document.activeElement || {}).tagName || '')) load(DB.month, true) };
 setInterval(poll, 60000); document.addEventListener('visibilitychange', poll);
 show(view);
-if (tok) { $('gate').hidden = true; $('sk').hidden = false; load() }
+if (!rep()) keep(null);
+if (rep()) { $('gate').hidden = true; $('sk').hidden = false; load() }
 }
 </script>
 </body>
