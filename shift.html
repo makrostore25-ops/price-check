@@ -109,9 +109,9 @@ details{border-top:1px solid #d9e3ef;margin-top:6px}summary{min-height:48px;disp
 </div></div>
 <section class="c" id="none" hidden><h2></h2><p class="mu">นำเข้าไฟล์ Excel ตารางกะของเดือนนี้เพื่อเริ่มใช้งาน</p><button class="b p im" type="button" data-imp><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg>นำเข้าตารางกะ</button></section>
 <div id="vMon" hidden><section class="c"><div class="when"><button class="b im" type="button" data-imp><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg>นำเข้าตารางเดือนใหม่</button><span class="mu" id="nx" hidden></span><div class="nv" style="margin-left:0"><button class="b ar" id="mp" type="button" aria-label="เดือนก่อนหน้า"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><select id="mon2" aria-label="เลือกเดือน"></select><button class="b ar" id="mn" type="button" aria-label="เดือนถัดไป"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
-<div class="lg"><span><i class="k d1"></i>Duty*</span><span><i class="k d2"></i>Duty**</span><span><i class="k ro"></i>Duty Fresh</span><span><i class="k of"></i>หยุด</span><span><i class="k lv"></i>ลา</span><span><i class="k xx"></i>แก้จากตารางเดิม</span></div></div>
+<div class="lg"><span><i class="k d1"></i>Duty*</span><span><i class="k d2"></i>Duty**</span><span><i class="k ro"></i>Duty Fresh</span><span><i class="k of"></i>หยุด</span><span><i class="k lv"></i>ลา</span></div></div>
 <p class="mu">แตะช่องเพื่อดูว่าเป็นของใคร แตะวันที่เพื่อเปิดข้อความและแก้กะของวันนั้น</p>
-<div id="gw" tabindex="-1"><table id="grid"></table><i id="gh" hidden></i><i id="gv" hidden></i></div><p class="mu" id="fn">* ไม่นับ SGM และ จป. ตรงกับยอดในข้อความ</p></section></div>
+<div id="gw" tabindex="-1"><table id="grid"></table><i id="gh" hidden></i><i id="gv" hidden></i></div><p class="mu" id="fn">* ไม่นับ SGM และ จป.</p></section></div>
 </div>
 
 </main>
@@ -224,7 +224,7 @@ function times() {
   $('times').innerHTML = DB.order.map(c => `<label class="${DB.times[c] !== DB.base[c] ? 'ed' : ''}"><b>${E(c)}</b><input data-c="${E(c)}" value="${E(DB.times[c])}"></label>`).join(''); $('tnote').textContent = DB.note || '';
 }
 /* ---- ตารางทั้งเดือน ---- */
-const LV = ['AL', 'L', 'ลาป่วย'], RS = ['OFF', 'CDO'], at = (r, x) => DB.edits[x + '-' + r.id] ?? (r.s[x - 1] || '');
+const LV = ['AL', 'L', 'ลาป่วย'], RS = ['OFF', 'CDO'], at = (r, x) => (view === 'month' ? null : DB.edits[x + '-' + r.id]) ?? (r.s[x - 1] || '');
 /* ทุกวันต้องมี 01* 21* 03** 21** และ Duty Fresh กะ 03 (หรือ 47 แทน) กับกะ 21 อย่างละ 1 คน */
 const MUST = ['01*', '21*', '03**', '21**', '03F', '21F'], dn = c => c === '03F' ? 'Duty Fresh กะ 03 หรือ 47' : c.replace(/^(\d\d)F$/, 'Duty Fresh กะ $1'), isM = (v, c) => v === c || (c === '03F' && v === '47F'), duty = x => MUST.map(c => ({ c, who: DB.people.filter(r => isM(at(r, x), c)) })).filter(z => z.who.length !== 1);
 const dutyWarn = x => { const b = duty(x); return b.length ? [`วันที่ ${x} ${MN[M() - 1]}: ` + b.map(z => z.who.length ? `${dn(z.c)} ซ้ำ ${z.who.length} คน (${z.who.map(name).join(', ')})` : `ไม่มี ${dn(z.c)}${/F$/.test(z.c) ? alt(x) : ''}`).join(' · ')] : [] };
@@ -239,7 +239,7 @@ function month(move) {
     const sv = z => (z || 'ว่าง').replace(/^(\d\d)F$/, '$1 Duty Fresh'), say = `${name(r)}|วันที่ ${x} ${MN[M() - 1]} ${Y() + 543}|กะ ${sv(v)}${ed ? ` (เดิม ${sv(b)})` : ''}`;
     return `<td${k ? ` class="${k}"` : ''}><button type="button" tabindex="${i || x > 1 ? -1 : 0}" data-r="${i}" data-x="${x}" aria-label="${E(say.replace(/\|/g, ' '))}" data-t="${E(say)}"${v.length > 4 ? ' class="s"' : ''}>${v === 'ลาป่วย' ? 'ลา<br>ป่วย' : E(v || '–').replace(/^ST\./, 'ST.<br>').replace(/\*+$/, '<i>$&</i>').replace(/^(\d\d)F$/, '<span class="o">$1</span>')}</button></td>`;
   }).join('') + '</tr>').join('');
-  $('grid').innerHTML = `<caption class="vh">ตารางกะเดือน${MN[M() - 1]} ${Y() + 543}</caption><thead><tr><th scope="col">ชื่อ</th>${D.map(x => `<th scope="col" class="${w(x) % 6 ? '' : 'we '}${x === now ? 'td ' : ''}${bad[x] ? 'bd' : ''}"><button type="button" data-go="${x}" aria-label="เปิดข้อความวันที่ ${x}${bad[x] ? ' Duty ไม่ครบหรือซ้ำ' : ''}" title="${E(bad[x] ? dutyWarn(x)[0] : 'เปิดข้อความและแก้กะวันที่ ' + x)}"><small>${DS[w(x)]}</small>${x}</button></th>`).join('')}</tr></thead><tbody>${body}</tbody><tfoot><tr><th scope="row" title="ไม่นับ SGM และ จป. ตรงกับยอดในข้อความ">มาทำงาน*</th>${D.map(x => `<td>${n[x] || 0}</td>`).join('')}</tr></tfoot>`;
+  $('grid').innerHTML = `<caption class="vh">ตารางกะเดือน${MN[M() - 1]} ${Y() + 543}</caption><thead><tr><th scope="col">ชื่อ</th>${D.map(x => `<th scope="col" class="${w(x) % 6 ? '' : 'we '}${x === now ? 'td ' : ''}${bad[x] ? 'bd' : ''}"><button type="button" data-go="${x}" aria-label="เปิดข้อความวันที่ ${x}${bad[x] ? ' Duty ไม่ครบหรือซ้ำ' : ''}" title="${E(bad[x] ? dutyWarn(x)[0] : 'เปิดข้อความและแก้กะวันที่ ' + x)}"><small>${DS[w(x)]}</small>${x}</button></th>`).join('')}</tr></thead><tbody>${body}</tbody><tfoot><tr><th scope="row" title="ไม่นับ SGM และ จป.">มาทำงาน*</th>${D.map(x => `<td>${n[x] || 0}</td>`).join('')}</tr></tfoot>`;
   $('mon2').innerHTML = $('mon').innerHTML; $('mon2').parentNode.hidden = DB.months.length < 2; const k = DB.months.indexOf(DB.month); $('mp').disabled = k <= 0; $('mn').disabled = k >= DB.months.length - 1;
   fit();
   const c = now && $('grid').querySelector(`thead [data-go="${now}"]`); $('gw').scrollTop = move ? 0 : sy; $('gw').scrollLeft = !move ? sx : c ? c.parentNode.offsetLeft - $('gw').clientWidth / 2 : 0;
