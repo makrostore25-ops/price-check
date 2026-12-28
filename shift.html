@@ -214,9 +214,10 @@ function times() {
 }
 /* ---- ตารางทั้งเดือน ---- */
 const LV = ['AL', 'L', 'ลาป่วย'], RS = ['OFF', 'CDO'], at = (r, x) => DB.edits[x + '-' + r.id] ?? (r.s[x - 1] || '');
-/* ทุกวันต้องมี 01* 21* 03** 21** อย่างละ 1 คน */
-const MUST = ['01*', '21*', '03**', '21**'], duty = x => MUST.map(c => ({ c, who: DB.people.filter(r => at(r, x) === c) })).filter(z => z.who.length !== 1);
-const dutyWarn = x => { const b = duty(x); return b.length ? [`วันที่ ${x} ${MN[M() - 1]}: ` + b.map(z => z.who.length ? `${z.c} ซ้ำ ${z.who.length} คน (${z.who.map(name).join(', ')})` : `ไม่มี ${z.c}`).join(' · ')] : [] };
+/* ทุกวันต้องมี 01* 21* 03** 21** และ Duty Fresh กะ 03 (หรือ 47 แทน) กับกะ 21 อย่างละ 1 คน */
+const MUST = ['01*', '21*', '03**', '21**', '03F', '21F'], dn = c => c === '03F' ? 'Duty Fresh กะ 03 หรือ 47' : c.replace(/^(\d\d)F$/, 'Duty Fresh กะ $1'), isM = (v, c) => v === c || (c === '03F' && v === '47F'), duty = x => MUST.map(c => ({ c, who: DB.people.filter(r => isM(at(r, x), c)) })).filter(z => z.who.length !== 1);
+const dutyWarn = x => { const b = duty(x); return b.length ? [`วันที่ ${x} ${MN[M() - 1]}: ` + b.map(z => z.who.length ? `${dn(z.c)} ซ้ำ ${z.who.length} คน (${z.who.map(name).join(', ')})` : `ไม่มี ${dn(z.c)}${/F$/.test(z.c) ? alt(x) : ''}`).join(' · ')] : [] };
+const alt = x => { const o = DB.people.filter(r => /^\d\dF$/.test(at(r, x)) && !MUST.some(c => isM(at(r, x), c))); return o.length ? ` (มีวงที่กะ ${o.map(r => cut(at(r, x))[0] + ' ' + name(r)).join(', ')})` : '' };
 const monthWarn = () => { const o = []; for (let x = 1; x <= N(); x++) o.push(...dutyWarn(x)); DB.all.forEach(r => { const no = [], bad = []; for (let x = 1; x <= N(); x++) { const c = cut(at(r, x))[0]; if (!c) no.push(x); else if (!isShift(c) && !AW.includes(c)) bad.push(`${x} (${c})`) } if (no.length) o.push(`${name(r)} ช่องกะว่าง วันที่ ${no.join(', ')}`); if (bad.length) o.push(`${name(r)} รหัสกะที่ไม่รู้จัก วันที่ ${bad.join(', ')}`) }); return o };
 function month(move) {
   const t = today(), now = t.slice(0, 7) === DB.month ? +t.slice(8) : 0, D = Array.from({ length: N() }, (_, i) => i + 1), w = x => new Date(Y(), M() - 1, x).getDay(), n = {}, bad = {}; D.forEach(x => { const b = duty(x); if (b.length) bad[x] = b });
@@ -397,8 +398,8 @@ $('file').onchange = async e => {
   try { if (f.size > 20e6) throw new Error('ไฟล์ใหญ่เกิน 20 MB'); if (typeof DecompressionStream === 'undefined') throw new Error('เบราว์เซอร์นี้เก่าเกินไป ใช้ Chrome หรือ Edge รุ่นใหม่'); p = monthOf(await readXlsx(await f.arrayBuffer())); if (!p) throw new Error('ไม่พบตารางกะในไฟล์นี้ ต้องมีหัววันที่ 1 ถึงสิ้นเดือน และชื่อเดือน เช่น January 2027') }
   catch (x) { return toast(/[ก-๙]/.test(x.message) ? x.message : 'อ่านไฟล์นี้ไม่ได้ ตรวจว่าเป็นไฟล์ Excel .xlsx ที่ไม่ได้ใส่รหัสผ่าน') }
   if (!DB) return; const cur = today().slice(0, 7), past = p.month < cur, same = p.month === DB.month && DB.all.length > 0, over = same || DB.next.includes(p.month), ne = same ? Object.keys(DB.edits).length : 0, w = p.warn.slice(), team = p.people.filter(r => !r.only), miss = [];
-  for (let x = 0; x < p.people[0].s.length; x++) if (MUST.some(c => team.filter(r => r.s[x] === c).length !== 1)) miss.push(x + 1);
-  if (miss.length) w.push(`Duty* หรือ Duty** ขาดหรือซ้ำ วันที่ ${miss.join(', ')}`); if (p.more) w.push(`ไฟล์นี้มีตารางกะหลายแผ่น ใช้แผ่น "${p.s.name}"`); if (!p.fresh) w.push('ไม่พบวงกลม Duty Fresh ในไฟล์นี้');
+  for (let x = 0; x < p.people[0].s.length; x++) if (MUST.some(c => team.filter(r => isM(r.s[x], c)).length !== 1)) miss.push(x + 1);
+  if (miss.length) w.push(`Duty*, Duty** หรือ Duty Fresh ขาดหรือซ้ำ วันที่ ${miss.join(', ')}`); if (p.more) w.push(`ไฟล์นี้มีตารางกะหลายแผ่น ใช้แผ่น "${p.s.name}"`); if (!p.fresh) w.push('ไม่พบวงกลม Duty Fresh ในไฟล์นี้');
   inc = { month: p.month, file: f.name, people: p.people.map(r => ({ first: r.first, nick: r.nick, pos: r.pos, s: r.s })) };
   $('imt').textContent = `ตารางกะเดือน${MY(p.month)}`;
   $('imb').innerHTML = `<dl><dt>ไฟล์</dt><dd>${E(f.name)}</dd><dt>รายชื่อ</dt><dd>${p.people.length} คน</dd><dt>Duty Fresh</dt><dd>${p.fresh} ช่อง</dd></dl>` + (w.length ? `<ul>${w.map(x => `<li>${E(x)}</li>`).join('')}</ul>` : '') + (past ? '<p class="stop">เดือนนี้ผ่านไปแล้ว ระบบแสดงเฉพาะเดือนปัจจุบัน จึงไม่นำเข้า</p>' : `<p class="mu" style="margin:12px 0 0">${over ? 'มีตารางเดือนนี้อยู่แล้ว ไฟล์นี้จะแทนที่ ตารางเดิมเก็บเป็นแท็บสำรองใน Google Sheet' : p.month > cur ? 'จะแสดงในหน้าเว็บเมื่อขึ้นเดือนใหม่' : 'นำเข้าแล้วใช้ได้ทันที'}</p>`);
