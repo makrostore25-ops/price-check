@@ -311,7 +311,7 @@ button,input,select,textarea{font-family:var(--font)!important}
   .sm-fab{position:sticky!important;left:auto!important;bottom:auto!important;top:10px!important;width:max-content!important;height:44px!important;margin:12px 0 0 14px!important;padding:0 16px!important;border-radius:13px!important;background:#fff!important;color:#0b4f9e!important;box-shadow:0 6px 18px -6px rgba(4,24,56,.55)!important;display:flex!important;align-items:center;gap:8px;font:600 16px var(--font)!important}
   .sm-fab::after{content:"เมนู"}
 }
-@media(min-width:761px) and (max-height:960px){.sm .sm-i{min-height:38px!important}.sm h2{margin-top:2px!important;padding-top:8px!important;padding-bottom:2px!important}}@media(min-width:761px) and (max-height:780px){.sm{padding-top:6px!important;padding-bottom:6px!important}.sm .sm-i{min-height:32px!important}.sm h2{padding-top:5px!important;padding-bottom:0!important;margin-bottom:0!important}}@media(min-width:761px) and (max-height:700px){.sm .sm-i{min-height:27px!important}.sm h2{padding-top:3px!important}}
+@media(min-width:761px) and (max-height:960px){.sm .sm-i{min-height:38px!important}.sm h2{margin-top:2px!important;padding-top:8px!important;padding-bottom:2px!important}}@media(min-width:761px) and (max-height:780px){.sm{padding-top:6px!important;padding-bottom:6px!important}.sm .sm-i{min-height:32px!important}.sm h2{padding-top:5px!important;padding-bottom:0!important;margin-bottom:0!important}}@media(min-width:761px) and (max-height:700px){.sm .sm-i{min-height:25px!important}.sm h2{padding-top:3px!important}}
 /* หัวหน้าเพจ */
 .mast{background:none!important;color:#fff!important;border:0!important;box-shadow:none!important;overflow:visible!important;position:relative!important;top:auto!important;margin:0!important}.mast::before,.mast::after{display:none!important}
 .mast .in,.mast>.wrap{max-width:none!important;min-height:0!important;margin:0!important;padding:18px 34px 0 24px!important;box-sizing:border-box;display:flex!important;flex-wrap:wrap!important;gap:12px 20px!important;align-items:center!important;justify-content:space-between!important}
@@ -397,11 +397,12 @@ const I = {
   add: 'M4 4h16v5H4zM5 9v11h14V9M12 12v5M9.500 14.500h5', doc: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7', ship: 'M2 6h12v10H2zM14 10h4l4 3v3h-8M6 19h.01M18 19h.01',
   find: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5', dash: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   board: 'M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z', chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', shield: 'M12 3l7 3v5c0 4.500-3 8.200-7 10-4-1.800-7-5.500-7-10V6zM9 12l2 2 4-4',
+  pin: 'M12 21s-7-6.200-7-11a7 7 0 0 1 14 0c0 4.800-7 11-7 11zM12 7.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z',
   link: 'M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.500 1.500M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.500-1.500'
 };
 // k = ส่วนที่ต่อท้ายลิงก์ของแต่ละระบบ
 const MENU = [
-  { app: 'price', h: 'รายงานสาขา', c: '#004C97', bg: '#E3EEFA', items: [['report.html', 'board', 'ภาพรวมสาขา']] },
+  { app: 'price', h: 'รายงานสาขา', c: '#004C97', bg: '#E3EEFA', items: [['report.html', 'board', 'ภาพรวมสาขา'], ['map.html', 'pin', 'Stock Location']] },
   { app: 'price', h: 'ป้ายราคา', c: '#B3000C', bg: '#FBE4E6', items: [['manager.html', 'tag', 'ติดตามการเปลี่ยนป้าย'], ['history.html', 'line', 'ประวัติการปรับราคา'], ['admin.html', 'shield', 'ผู้ดูแลระบบ']] },
   { app: 'price', h: 'กะการทำงาน', c: '#004C97', bg: '#E3EEFA', items: [['shift.html#month', 'cal', 'ตารางกะ'], ['shift.html', 'chat', 'สรุปกะรายวัน']] },
   { app: 'hht', h: 'เครื่อง HHT', c: '#0B6B5F', bg: '#DDEFEB', items: [['dashboard', 'hht', 'สถานะเครื่อง'], ['history', 'cal', 'ประวัติการใช้งาน'], ['timeline', 'time', 'ไทม์ไลน์']] },
