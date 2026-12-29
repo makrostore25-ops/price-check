@@ -697,6 +697,8 @@ h2 .ndb{margin-left:8px;font-size:11px}
 }
 </style>
 <style id="riskCompact">
+/* ส่วนของ Fresh Food อย่างเดียว: ซ่อนเมื่อเลือก Dry Food หรือ Non Food */
+body.nofresh #riskSumHead,body.nofresh #riskSum,body.nofresh #riskHead,body.nofresh #riskTbl,body.nofresh #mdHead,body.nofresh #mdSum,body.nofresh #mdListHead,body.nofresh #mdTbl{display:none!important}
 #riskHead,#mdListHead{row-gap:6px}
 #riskHead .ctrls,#mdListHead .ctrls{gap:6px;align-items:center}
 #riskHead .pager{display:inline-flex;align-items:center;gap:4px}
@@ -2664,7 +2666,7 @@ function renderTodo(){var w=$('todo');if(!w)return;var T=window.T200,seen={},oos
   each(w.querySelectorAll('a'),function(a){a.onclick=function(e){e.preventDefault();var h=a.getAttribute('href').slice(1);if(h==='ageTopHead')t4Set('age');if(h==='locHead'){LS.zone='';LS.tab='none';renderLoc();postTables()}if(h==='t2head'){T2S.n=50;T2S.g=Object.keys(gw).sort(function(a,b){return gw[b]-gw[a]})[0]||T2S.g;T2S.f=oos.length?'oos':'all';renderT200()}jumpTo($(h))}})}
 
 function syncT2(){window.T200=DashCalc.t200(D,isStoreMade);ORD_TOP=null}
-function renderAll(){titles();renderSales();renderProfile();renderOverview();renderInv();renderShrink();renderRisk();renderMD();renderAging();renderNBS2();renderIncoming();renderItems();if(typeof renderSGM==='function')renderSGM();t5Set();if(typeof t4Set==='function')t4Set();if(typeof fzWire==='function'){fzWire('invDept');fzWire('shkDept')}if(typeof updTN==='function')updTN();renderO2O();renderCust();if(typeof renderT200==='function')renderT200();renderLoc();renderTodo();
+function renderAll(){document.body.classList.toggle('nofresh',S.div==='DRY FOOD'||S.div==='NON FOOD');titles();renderSales();renderProfile();renderOverview();renderInv();renderShrink();renderRisk();renderMD();renderAging();renderNBS2();renderIncoming();renderItems();if(typeof renderSGM==='function')renderSGM();t5Set();if(typeof t4Set==='function')t4Set();if(typeof fzWire==='function'){fzWire('invDept');fzWire('shkDept')}if(typeof updTN==='function')updTN();renderO2O();renderCust();if(typeof renderT200==='function')renderT200();renderLoc();renderTodo();
   markStock();
   $('periodLine').textContent='ยอดขาย '+periodLabel()+' เทียบช่วงเดียวกันปีที่แล้ว  |  สต็อก ณ '+(fd(D.meta.itemDate)||'-');
   $('srcInfo').textContent=custom?('ข้อมูลที่อัปโหลด: '+D.meta.mtdFile+', '+D.meta.itemFile):'';$('resetData').hidden=!custom;
