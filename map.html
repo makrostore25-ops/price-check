@@ -583,13 +583,15 @@ const GEO={"L":["550-10","550-09","550-26","550-12","550-13","550-27","550-28","
 /* ใช้ PIN และข้อมูลชุดเดียวกับ "ภาพรวมสาขา" ข้อมูลที่โหลดแล้วจำไว้เฉพาะแท็บนี้ ปิดแท็บแล้วหายไป */
 (()=>{const g=i=>document.getElementById(i),KEY='st25_report_token',API=String(window.REPORT_API||'https://script.google.com/macros/s/AKfycby7M_xypXdA-8l66VVycCMlncjysCC8HQ2AzdTUzKNI9ZgyU10ww42dzN3B2Pis5Yz4zw/exec').trim(),HERE=(()=>{try{const l=parent.location;return l.protocol==='file:'||/github\.io$|^127\./.test(l.hostname)}catch(e){return false}})(),NO='เปิดในแชตจะต่อข้อมูลไม่ได้ ให้ดาวน์โหลดไฟล์นี้ลงเครื่อง แล้วดับเบิลคลิกเปิดใน Chrome หรือ Edge';let tok=null;try{tok=sessionStorage.getItem(KEY)}catch(e){}
 const VK='st25_map_view',CK='st25_map_1cb5f7',ses=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){return null}};
-const keep=t=>{tok=t;if(!t)ses(CK,null);try{t?sessionStorage.setItem(KEY,t):sessionStorage.removeItem(KEY)}catch(e){}};
+const keep=t=>{tok=t;if(!t){ses(CK,null);ses('st25_pack',null)}try{t?sessionStorage.setItem(KEY,t):sessionStorage.removeItem(KEY)}catch(e){}};
 async function call(o){let r,j;try{r=await fetch(API,{method:'POST',body:JSON.stringify(Object.assign({token:tok},o))})}catch(e){throw new Error(HERE?'ติดต่อ Google ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่':NO)}try{j=await r.json()}catch(e){throw new Error('ระบบภาพรวมสาขาไม่ตอบ ลองใหม่อีกครั้ง')}if(!j.ok){if(j.code==='auth')keep(null);throw new Error(j.error||'เกิดข้อผิดพลาด')}return j}
 async function zip(o){const u=new Uint8Array(await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
 async function unzip(s){const u=Uint8Array.from(atob(s),c=>c.charCodeAt(0));return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}
+/* ข้อมูลชุดเดียวกับที่ภาพรวมสาขา / Item Lookup จำไว้ในแท็บนี้ */
+const pack=()=>{try{const p=JSON.parse(ses('st25_pack')||'null');return p&&p.main?p:null}catch(e){return null}},packPut=r=>{const o={at:r.at||0,role:r.role||'',main:r.main,cust:r.cust||null};ses('st25_pack',null);try{sessionStorage.setItem('st25_pack',JSON.stringify(o))}catch(e){try{o.cust=null;o.part=!!r.cust;sessionStorage.setItem('st25_pack',JSON.stringify(o))}catch(x){}}};
 const busy=t=>{g('gB').disabled=!!t;g('gB').textContent=t||'เปิด Stock Location';g('gP').hidden=!!t};
 const sig=r=>(r.at||'')+'|'+r.main.length;
-async function load(){const r=await call({action:'load'});if(!r.main)throw new Error('ยังไม่มีข้อมูลในภาพรวมสาขา');return r}
+async function load(){const r=await call({action:'load'});if(!r.main)throw new Error('ยังไม่มีข้อมูลในภาพรวมสาขา');packPut(r);return r}
 /* เปิดจาก Item Lookup: map.html#item=รหัส&loc=Location → พาไปที่ชั้นนั้นเลย */
 const want=()=>{try{const h=new URLSearchParams(parent.location.hash.slice(1)),t={no:h.get('item')||'',loc:h.get('loc')||''};return /^\d+$/.test(t.no)||/^[\w=-]{1,12}$/.test(t.loc)?t:null}catch(e){return null}};
 function goWant(t,keep){const i=DB.I.findIndex(x=>x[1]===t.no),b=t.loc?toBay(t.loc,x=>DB.M.includes(x)):null,l=b?DB.M.indexOf(b[0]):-1,k=i<0||l<0?-1:DB.P.findIndex(p=>p[2]===i&&p[0]===l&&p[1]===b[1]);
@@ -604,7 +606,8 @@ const frame=()=>{const f=parent.document.getElementById('mapF');f.srcdoc=f.srcdo
 ['pointerdown','pointermove','keydown','wheel','input'].forEach(e=>addEventListener(e,()=>touch=Date.now(),{passive:true,capture:true}));
 function start(s,at,d){cur=s;show(d,at);const v=ses(VK);ses(VK,null);if(v)try{viewBack(JSON.parse(v));const w=want();if(w)goWant(w,1);const t=document.createElement('div');t.id='newD';t.setAttribute('role','status');t.textContent='อัปเดตข้อมูลตามภาพรวมสาขาแล้ว';document.body.append(t);setTimeout(()=>t.remove(),5000)}catch(e){}else{const w=want();if(w)try{goWant(w)}catch(e){}}
 setInterval(()=>{if(!document.hidden&&Date.now()-last>3e5)fresh()},3e4);const on=()=>{if(!document.hidden&&Date.now()-last>6e4)fresh()};document.addEventListener('visibilitychange',on);parent.addEventListener('focus',on)}
-async function open_(){let c=null;try{c=JSON.parse(ses(CK)||'null')}catch(e){}
+async function open_(){let c=null,k=pack();try{c=JSON.parse(ses(CK)||'null')}catch(e){}
+if(k&&(!c||c.s!==sig(k)))try{g('gate').classList.add('q');const d=await make(k);start(sig(k),k.at,d);setTimeout(fresh,1500);return}catch(e){ses('st25_pack',null);g('gate').classList.remove('q')}
 if(c){g('gate').classList.add('q');let d=null;try{d=await unzip(c.z)}catch(e){ses(CK,null);g('gate').classList.remove('q')}if(d){start(c.s,c.at,d);if(!ses(VK+'t')||Date.now()-ses(VK+'t')>2e4)setTimeout(fresh,1500);else last=Date.now();return}}
 busy('กำลังโหลดข้อมูล…');const r=await load();last=Date.now();start(sig(r),r.at,await make(r))}
 async function fresh(){if(busyC)return;busyC=true;last=Date.now();try{const r=await load();if(sig(r)!==cur){await make(r);
