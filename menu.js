@@ -3,7 +3,8 @@
 const SELF = 'price';   // หน้านี้อยู่ในระบบไหน: price | hht | box
 const LS = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
 const I = {
-  bill: 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',
+  bill: 'M4 21v-5M10 21v-8M16 21v-6M21 21V11M4 10l5-5 4 3 7-6M15.5 2H20v4.5',
+  gap: 'M4 3v18M20 3v18M4 9h16M4 17h16M7.5 9V5.5h3V9M14 17v-3.5h3V17',
   tag: 'M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM7.5 7.5h.01', line: 'M3 3v18h18M7 15l4-5 3 3 5-6',
   hht: 'M8.5 2.5h7A2.5 2.5 0 0 1 18 5v14a2.5 2.5 0 0 1-2.500 2.500h-7A2.500 2.500 0 0 1 6 19V5a2.500 2.500 0 0 1 2.500-2.500zM9 6h6v6H9zM10 16h4',
   cal: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h8', time: 'M3 6h7M14 6h7M3 12h11M18 12h3M3 18h5M12 18h9',
@@ -16,7 +17,7 @@ const I = {
 };
 // k = ส่วนที่ต่อท้ายลิงก์ของแต่ละระบบ
 const MENU = [
-  { app: 'price', h: 'รายงานสาขา', c: '#004C97', bg: '#E3EEFA', items: [['report.html', 'board', 'ภาพรวมสาขา'], ['sale.html', 'bill', 'Check Sale'], ['item.html', 'find', 'Item Lookup'], ['map.html', 'pin', 'Stock Location']] },
+  { app: 'price', h: 'รายงานสาขา', c: '#004C97', bg: '#E3EEFA', items: [['report.html', 'board', 'ภาพรวมสาขา'], ['sale.html', 'bill', 'Check Sale'], ['gap.html', 'gap', 'Gap Check'], ['item.html', 'find', 'Item Lookup'], ['map.html', 'pin', 'Stock Location']] },
   { app: 'price', h: 'ป้ายราคา', c: '#B3000C', bg: '#FBE4E6', items: [['manager.html', 'tag', 'ติดตามการเปลี่ยนป้าย'], ['history.html', 'line', 'ประวัติการปรับราคา'], ['admin.html', 'shield', 'ผู้ดูแลระบบ']] },
   { app: 'price', h: 'กะการทำงาน', c: '#004C97', bg: '#E3EEFA', items: [['shift.html#month', 'cal', 'ตารางกะ'], ['shift.html', 'chat', 'สรุปกะรายวัน']] },
   { app: 'hht', h: 'เครื่อง HHT', c: '#0B6B5F', bg: '#DDEFEB', items: [['dashboard', 'hht', 'สถานะเครื่อง'], ['history', 'cal', 'ประวัติการใช้งาน'], ['timeline', 'time', 'ไทม์ไลน์']] },
