@@ -71,7 +71,7 @@ html body #gate[hidden]{display:none!important}
 .mast .tools{display:flex;gap:10px;flex-wrap:wrap}.bt.p{background:var(--ye);border-color:var(--ye);color:var(--dk)}#toast{width:max-content}
 .start{max-width:760px;margin:clamp(8px,6vh,70px) auto 0;background:#fff;border:1px solid var(--ln);border-radius:22px;padding:22px 24px}.start h2{margin:0;font-size:22px}.start p{margin:2px 0 0;color:var(--mt)}.start .dz{padding:38px 14px}.st{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:15px}.st dt{color:var(--mt)}.st dd{margin:0;font-weight:600}.st .m{color:var(--cs-d)}
 </style></head><body>
-<header class="mast"><div class="in"><div class="brandrow"><span class="logo" style="place-items:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/></svg></span><div><div class="msub" id="sub"></div><h1>Check Sale</h1></div></div><div class="tools"><button type="button" class="btn primary" id="upd" hidden>อัปเดตยอดขาย</button><button type="button" class="btn" id="out" hidden>ออกจากระบบ</button></div></div></header>
+<header class="mast"><div class="in"><div class="brandrow"><span class="logo" style="place-items:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/></svg></span><div><div class="msub" id="sub"></div><h1>Check Sale</h1></div></div><div class="tools"><button type="button" class="btn primary" id="upd" hidden>อัปเดตยอดขาย</button><button type="button" class="btn" id="adm" hidden>ข้อมูลเทียบ</button></div></div></header>
 <main id="app" hidden><section class="start" id="start" hidden></section><div id="body" hidden>
 <section class="bar"><div><h2 id="ttl"></h2><p id="when"></p></div><div class="acts"><button type="button" class="bt" id="share" hidden>แชร์รูป</button><button type="button" class="bt y" id="copy"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg>คัดลอกเป็นรูป</button><button type="button" class="bt" id="save"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>บันทึกรูป</button></div></section>
 <div class="warn" id="warn" role="status" hidden></div>
@@ -83,6 +83,26 @@ html body #gate[hidden]{display:none!important}
 <div id="gate" class="sk"><div class="skl" role="status"><header>Check Sale<span id="skT">กำลังเตรียมข้อมูล</span></header><div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="gb"><h1>Check Sale</h1><form id="gForm" hidden><p>ใช้ PIN เดียวกับภาพรวมสาขา</p><label for="gPin">PIN</label><input id="gPin" type="password" autocomplete="current-password"><button class="bt p" type="submit">เปิดใช้งาน</button><p class="e" id="gErr" role="alert"></p></form><div id="gWait"><div class="spin"></div><span id="gMsg" role="status">กำลังโหลดข้อมูล…</span></div></div></div><script>try{if(!sessionStorage.getItem('st25_report_token'))document.getElementById('gate').className=''}catch(e){}</script>
 <script src="menu.js"></script>
 <script src="report-config.js"></script>
+<script>/* ข้อมูลสำหรับหน้า Check Sale: เก็บรวมกับข้อมูลภาพรวมสาขา แต่ไม่แสดงในหน้านี้ */
+var CSX=(function(){var DAY=864e5,nm=function(x){return String(x==null?'':x).replace(/\s+/g,' ').trim().toLowerCase()},num=function(x){if(typeof x==='number')return isFinite(x)?x:0;var n=parseFloat(String(x==null?'':x).replace(/,/g,''));return isFinite(n)?n:0},iso=function(t){return new Date(t).toISOString().slice(0,10)},rows=function(ws){return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null})};
+  var isMtd=function(H){return H.indexOf('department number')>=0&&H.indexOf('sale_mtd')>=0&&H.indexOf('sale_ytd')>=0};
+  /* 1.0 MTD_YTD Sale: ไฟล์ไม่มีวันที่ จึงเทียบงบรายวันในไฟล์กับงบที่เก็บไว้ ถ้าเทียบไม่ได้ใช้วันก่อนวันที่สร้างไฟล์ */
+  function mtd(a,csb,made){var h=-1;for(var i=0;i<Math.min(a.length,20);i++)if(isMtd((a[i]||[]).map(nm))){h=i;break}if(h<0)return null;
+    var H=a[h].map(nm),c=function(n){return H.indexOf(n)},v={},pl={};a.slice(h+1).forEach(function(r){var p=r[c('department number')];if(!/^\d+$/.test(nm(p)))return;v[+p]=[Math.round(num(r[c('sale_mtd')])*100)/100,Math.round(num(r[c('sale_ytd')])*100)/100];if(c('plan sales d')>=0)pl[+p]=num(r[c('plan sales d')])});
+    if(Object.keys(v).length<5)throw new Error('ไฟล์ 1.0 MTD_YTD Sale มีข้อมูลไม่ครบ กรุณาโหลดใหม่');
+    var day0=Math.floor((made+7*36e5)/DAY)*DAY,to=iso(day0-DAY),k=[1,2,3,8,9].filter(function(p){return pl[p]});
+    if(csb&&k.length>2)for(var j=0;j<62;j++){var t=day0-j*DAY,y=new Date(t).getUTCFullYear(),B=csb.bud&&csb.bud[y],n=Math.round((t-Date.UTC(y,0,1))/DAY);if(B&&k.every(function(p){return B[p]&&Math.abs(B[p][n]-pl[p])<1.1})){to=iso(t);break}}
+    return {to:to,v:v}}
+  /* ตารางรายวันของทั้งปี: งบ (Plan Sales) และยอดขายปีก่อน (Net Sales Amt) */
+  function year(wb){var o={ly:{},bud:{}},hit=0;wb.SheetNames.forEach(function(n){var ws=wb.Sheets[n];if(!ws||!ws['!ref'])return;var g=XLSX.utils.decode_range(ws['!ref']);g.e.r=Math.min(g.e.r,g.s.r+19);var top=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,range:g}),h=-1,d,p,s,b;for(var z=0;z<top.length&&h<0;z++){var H=(top[z]||[]).map(nm);d=H.indexOf('date');p=H.indexOf('department number');s=H.indexOf('net sales amt');b=H.indexOf('plan sales');if(d>=0&&p>=0&&(s>=0||b>=0))h=z}if(h<0)return;
+      var K=b>=0&&(s<0||b<s)?'bud':'ly',x=K==='bud'?b:s;rows(ws).slice(h+1).forEach(function(r){var t=r[d],q=r[p];if(typeof t!=='number'||!/^\d+$/.test(nm(q)))return;t=Math.round((Math.floor(t)-25569)*DAY);var y=new Date(t).getUTCFullYear(),Y=o[K][y]=o[K][y]||{},L=Y[+q]=Y[+q]||new Array(366).fill(0);L[Math.round((t-Date.UTC(y,0,1))/DAY)]+=num(r[x]);hit++})});
+    if(!hit)return null;['ly','bud'].forEach(function(K){Object.keys(o[K]).forEach(function(y){Object.keys(o[K][y]).forEach(function(q){o[K][y][q]=o[K][y][q].map(function(x){return Math.round(x*10)/10})})})});return o}
+  function merge(a,b){var o={};['ly','bud'].forEach(function(K){var m=Object.assign({},a&&a[K],b[K]);Object.keys(m).sort().reverse().slice(2).forEach(function(y){delete m[y]});o[K]=m});return o}
+  /* จำนวนวันที่มียอดในปีนั้น */
+  function days(Y){var n=0;if(Y)for(var i=0;i<366;i++)for(var k in Y)if(Y[k][i]){n++;break}return n}
+  var TH=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  return {mtd:mtd,year:year,merge:merge,days:days,is:function(a){return a.slice(0,20).some(function(r){return isMtd((r||[]).map(nm))})},th:function(s){var q=s.split('-');return +q[2]+' '+TH[q[1]-1]+' '+(+q[0]+543)}}})();
+</script>
 <script>
 (()=>{
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -181,7 +201,7 @@ function dlg(err){const f=NEW.flash,l=`<a href="${FLASH_URL}" target="_blank" re
  <label class="dz" id="dz"><b>${f?'เลือกไฟล์ใหม่':'เลือกไฟล์ หรือลากมาวาง'}</b><small>เลือกแล้วหน้าจอเปลี่ยนเป็นยอดล่าสุดทันที</small><input class="vh" type="file" id="fi" accept=".xlsx,.xls"></label>${err?`<p class="er" role="alert">${esc(err)}</p>`:''}${f?`<button type="button" class="bt" id="go" style="width:100%">ใช้เป็นยอดของวันที่ ${thd(f.date)}</button>`:''}</div>`);
  $('fi').onchange=e=>take([...e.target.files]);const z=$('dz');z.ondragover=e=>{e.preventDefault();z.classList.add('on')};z.ondragleave=()=>z.classList.remove('on');z.ondrop=e=>{e.preventDefault();take([...e.dataTransfer.files])};if(f)$('go').onclick=()=>put(f)}
 /* รอบใหม่แทนที่รอบก่อนทั้งชุด */
-function put(f){Object.assign(S,{date:f.date,at:f.at,flash:f.flash});NEW={};try{sessionStorage.setItem('st25_flash',JSON.stringify({date:S.date,at:S.at,flash:S.flash}))}catch(e){}show();$('dlg').close();toast('อัปเดตเป็นรอบ '+hm(f.at)+' แล้ว ยอดรวม '+nf(f.total,0)+' บาท')}
+function put(f){Object.assign(S,{date:f.date,at:f.at,flash:f.flash});NEW={};try{localStorage.setItem('st25_flash',JSON.stringify({date:S.date,at:S.at,flash:S.flash}))}catch(e){}show();$('dlg').close();toast('อัปเดตเป็นรอบ '+hm(f.at)+' แล้ว ยอดรวม '+nf(f.total,0)+' บาท')}
 async function take(fs){if(!fs.length)return;const er=[];try{await xl()}catch(e){return dlg(e.message)}
  const f=fs[0];try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:false});let r=null;for(const n of wb.SheetNames){r=readFlash(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}));if(r)break}
   if(!r)throw Error('ไฟล์ '+f.name+' ไม่ใช่ FlashSalebyClass_Report');const c=wb.Props?.CreatedDate,td=iso(new Date(Date.now()+7*36e5));r.at=c&&!isNaN(c)?+new Date(c):f.lastModified;if(r.date>td)throw Error('วันที่ขายในไฟล์เป็นวันในอนาคต');if(S.base&&r.date<=S.base.to)throw Error('วันที่ '+thd(r.date)+' มียอดปิดในระบบแล้ว');if(r.date<S.date)throw Error('ไฟล์นี้เป็นยอดวันที่ '+thd(r.date)+' เก่ากว่ายอดที่แสดงอยู่');if(r.date===S.date&&r.at<S.at)throw Error('ไฟล์นี้เป็นรอบ '+hm(r.at)+' เก่ากว่ารอบ '+hm(S.at)+' ที่แสดงอยู่');if(r.date===td)return put(r);NEW={flash:r};er.push('')}catch(e){NEW={};er.push(/[ก-๙]/.test(e.message)?e.message:'เปิดไฟล์ '+f.name+' ไม่ได้')}
@@ -213,11 +233,27 @@ async function call(o){var r,j;try{r=await fetch(API,{method:'POST',body:JSON.st
 async function unzip(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}
 function wait(t){$('gForm').hidden=true;$('gWait').hidden=false;$('gate').className='sk';$('gMsg').textContent=$('skT').textContent=t}
 function login(m){$('gate').className='';$('gWait').hidden=true;$('gForm').hidden=false;$('gErr').textContent=m||'';$('gPin').value='';$('gPin').focus()}
-async function load(){wait('กำลังโหลดข้อมูล');const c=PACK.get(),r=c||await call({action:'load'});if(!r.main)throw Error('ยังไม่มีข้อมูล ให้อัปเดตที่หน้าภาพรวมสาขาก่อน');let D;try{D=await unzip(r.main)}catch(e){if(!c)throw e;PACK.drop();return load()}if(!c)PACK.put(r);
- if(D.csb)DB=D.csb;S.base=D.cs||null;try{const f=JSON.parse(sessionStorage.getItem('st25_flash')||'null');if(f&&f.date===iso(new Date(Date.now()+7*36e5)))Object.assign(S,f)}catch(e){}
- $('gate').hidden=true;$('app').hidden=$('out').hidden=false;show();if(c)setTimeout(()=>PACK.check(()=>call({action:'load'}),PACK.sig(c)),1200)}
+async function load(){wait('กำลังโหลดข้อมูล');let c=PACK.get();if(c&&!c.role)c=null;const r=c||await call({action:'load'});if(!r.main)throw Error('ยังไม่มีข้อมูล ให้อัปเดตที่หน้าภาพรวมสาขาก่อน');let D;try{D=await unzip(r.main)}catch(e){if(!c)throw e;PACK.drop();return load()}if(!c)PACK.put(r);
+ if(D.csb)DB=D.csb;S.base=D.cs||null;try{const f=JSON.parse(localStorage.getItem('st25_flash')||'null');if(f&&f.flash&&f.date===iso(new Date(Date.now()+7*36e5)))Object.assign(S,f);else localStorage.removeItem('st25_flash')}catch(e){}
+ $('gate').hidden=true;$('app').hidden=false;$('adm').hidden=r.role!=='admin';show();if(c)setTimeout(()=>PACK.check(()=>call({action:'load'}),PACK.sig(c)),1200)}
 $('gForm').onsubmit=async e=>{e.preventDefault();const p=$('gPin').value;if(!p)return;wait('กำลังตรวจ PIN…');try{const r=await call({action:'login',pin:p});keep(r.token);await load()}catch(x){login(x.message)}};
-$('out').onclick=()=>{try{sessionStorage.removeItem('st25_flash')}catch(e){}keep(null);location.reload()};
+/* ===== ผู้ดูแล: ข้อมูลเทียบ (ปุ่มขึ้นเฉพาะ PIN ผู้ดูแล) ===== */
+const LY_URL='http://raadw-adhoc.siammakro.co.th:7777/analytics/saw.dll?PortalGo&Action=prompt&path=%2Fusers%2Fstalc002501%2FST25%2FTest%20Create%2FCheck%20sale%20Update-1';
+async function zip(o){const b=new Uint8Array(await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());let t='';for(let i=0;i<b.length;i+=32768)t+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return btoa(t)}
+function adm(msg,err,busy){const y=+new Date(Date.now()+7*36e5).toISOString().slice(0,4),l=CSX.days(DB.ly[y-1]),b=CSX.days(DB.bud[y]),row=(ok,t,sm,a='<span></span>')=>`<div class="fl ${ok?'ok':''}"><i>${ok?'✓':'–'}</i><b>${t}</b>${a}<small>${sm}</small></div>`;
+ open_(head('ข้อมูลเทียบ (ผู้ดูแล)')+`<div class="db">${row(l,'ยอดขายปี '+(y+542),l?'มีแล้ว '+l+' วัน':'ยังไม่มี โหลดรายงาน Check sale Update-1',`<a href="${esc(LY_URL)}" target="_blank" rel="noopener noreferrer">เปิดหน้าโหลด LY</a>`)}${row(b,'งบปี '+(y+543),b?'มีแล้ว '+b+' วัน':'ยังไม่มี ใช้ไฟล์ที่มีคอลัมน์ Date, Department Number, Plan Sales')}${row(S.base,'ยอดสะสม',S.base?'ถึง '+thd(S.base.to):'ยังไม่มี ใช้ไฟล์ 1.0 MTD_YTD Sale')}
+ ${busy?`<p role="status" style="margin:16px 0 4px;font-weight:600;color:var(--bl)">${esc(busy)}</p>`:`<label class="dz" id="dzA"><b>เลือกไฟล์ หรือลากมาวาง</b><small>บันทึกแล้วทุกคนใช้ได้ ใส่ไฟล์ใหม่ปีเดิมจะแทนที่ของเก่า</small><input class="vh" type="file" id="fiA" accept=".xlsx,.xls,.xlsm" multiple></label>`}${msg?`<p role="status" style="margin:0;font-weight:600;color:var(--cs-u)">${esc(msg)}</p>`:''}${err?`<p class="er" role="alert">${esc(err)}</p>`:''}</div>`);
+ if(busy)return;$('fiA').onchange=e=>admTake([...e.target.files]);const z=$('dzA');z.ondragover=e=>{e.preventDefault();z.classList.add('on')};z.ondragleave=()=>z.classList.remove('on');z.ondrop=e=>{e.preventDefault();admTake([...e.dataTransfer.files])}}
+async function admTake(fs){if(!fs.length)return;adm('','','กำลังอ่านไฟล์ อาจใช้เวลาสักครู่…');await new Promise(r=>setTimeout(r,60));
+ try{await xl();const yr=[],cs=[];for(const f of fs){let wb;try{wb=XLSX.read(await f.arrayBuffer(),{type:'array'})}catch(e){throw Error('เปิดไฟล์ '+f.name+' ไม่ได้')}const a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null}),c=wb.Props?.CreatedDate;
+   if(CSX.is(a))cs.push([a,c&&!isNaN(c)?+new Date(c):f.lastModified]);else{const o=CSX.year(wb);if(!o)throw Error('ไฟล์ '+f.name+' ใช้เป็นข้อมูลเทียบไม่ได้');yr.push(o)}}
+  adm('','','กำลังบันทึก…');
+  /* โหลดชุดล่าสุดจากระบบก่อนเสมอ แล้วแก้เฉพาะข้อมูล Check Sale ส่วนอื่นส่งกลับตามเดิม */
+  const r=await call({action:'load'}),D=await unzip(r.main),got=[];for(const o of yr){D.csb=CSX.merge(D.csb,o);for(const y in o.ly)got.push('ยอดขายปี '+(+y+543)+' '+CSX.days(o.ly[y])+' วัน');for(const y in o.bud)got.push('งบปี '+(+y+543)+' '+CSX.days(o.bud[y])+' วัน')}for(const[a,m]of cs){D.cs=CSX.mtd(a,D.csb,m);got.push('ยอดสะสมถึง '+thd(D.cs.to))}
+  await call({action:'save',main:await zip(D),cust:r.cust||null});PACK.drop();call({action:'load'}).then(PACK.put).catch(()=>{});
+  DB=D.csb||DB;S.base=D.cs||null;show();adm('บันทึกแล้ว: '+got.join(', '))}catch(e){if(e.code==='auth')return login(e.message);adm('',/[ก-๙]/.test(e.message)?e.message:'บันทึกไม่ได้ ลองอีกครั้ง')}}
+$('adm').onclick=()=>adm();
+
 if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)){login('ยังไม่ได้ใส่ลิงก์ /exec ในไฟล์ report-config.js');$('gPin').disabled=true}else if(tok)load().catch(e=>login(e.message));else login();
 })();
 </script></body></html>

@@ -1175,12 +1175,14 @@ var CSX=(function(){var DAY=864e5,nm=function(x){return String(x==null?'':x).rep
     if(csb&&k.length>2)for(var j=0;j<62;j++){var t=day0-j*DAY,y=new Date(t).getUTCFullYear(),B=csb.bud&&csb.bud[y],n=Math.round((t-Date.UTC(y,0,1))/DAY);if(B&&k.every(function(p){return B[p]&&Math.abs(B[p][n]-pl[p])<1.1})){to=iso(t);break}}
     return {to:to,v:v}}
   /* ตารางรายวันของทั้งปี: งบ (Plan Sales) และยอดขายปีก่อน (Net Sales Amt) */
-  function year(wb){var o={ly:{},bud:{}},hit=0;wb.SheetNames.forEach(function(n){var ws=wb.Sheets[n];if(!ws||!ws['!ref'])return;var a0=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,range:0,sheetRows:1})[0]||[],H=a0.map(nm),d=H.indexOf('date'),p=H.indexOf('department number'),s=H.indexOf('net sales amt'),b=H.indexOf('plan sales');if(d<0||p<0||(s<0&&b<0))return;
-      var K=b>=0&&(s<0||b<s)?'bud':'ly',x=K==='bud'?b:s;rows(ws).slice(1).forEach(function(r){var t=r[d],q=r[p];if(typeof t!=='number'||!/^\d+$/.test(nm(q)))return;t=Math.round((Math.floor(t)-25569)*DAY);var y=new Date(t).getUTCFullYear(),Y=o[K][y]=o[K][y]||{},L=Y[+q]=Y[+q]||new Array(366).fill(0);L[Math.round((t-Date.UTC(y,0,1))/DAY)]+=num(r[x]);hit++})});
+  function year(wb){var o={ly:{},bud:{}},hit=0;wb.SheetNames.forEach(function(n){var ws=wb.Sheets[n];if(!ws||!ws['!ref'])return;var g=XLSX.utils.decode_range(ws['!ref']);g.e.r=Math.min(g.e.r,g.s.r+19);var top=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,range:g}),h=-1,d,p,s,b;for(var z=0;z<top.length&&h<0;z++){var H=(top[z]||[]).map(nm);d=H.indexOf('date');p=H.indexOf('department number');s=H.indexOf('net sales amt');b=H.indexOf('plan sales');if(d>=0&&p>=0&&(s>=0||b>=0))h=z}if(h<0)return;
+      var K=b>=0&&(s<0||b<s)?'bud':'ly',x=K==='bud'?b:s;rows(ws).slice(h+1).forEach(function(r){var t=r[d],q=r[p];if(typeof t!=='number'||!/^\d+$/.test(nm(q)))return;t=Math.round((Math.floor(t)-25569)*DAY);var y=new Date(t).getUTCFullYear(),Y=o[K][y]=o[K][y]||{},L=Y[+q]=Y[+q]||new Array(366).fill(0);L[Math.round((t-Date.UTC(y,0,1))/DAY)]+=num(r[x]);hit++})});
     if(!hit)return null;['ly','bud'].forEach(function(K){Object.keys(o[K]).forEach(function(y){Object.keys(o[K][y]).forEach(function(q){o[K][y][q]=o[K][y][q].map(function(x){return Math.round(x*10)/10})})})});return o}
   function merge(a,b){var o={};['ly','bud'].forEach(function(K){var m=Object.assign({},a&&a[K],b[K]);Object.keys(m).sort().reverse().slice(2).forEach(function(y){delete m[y]});o[K]=m});return o}
+  /* จำนวนวันที่มียอดในปีนั้น */
+  function days(Y){var n=0;if(Y)for(var i=0;i<366;i++)for(var k in Y)if(Y[k][i]){n++;break}return n}
   var TH=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-  return {mtd:mtd,year:year,merge:merge,is:function(a){return a.slice(0,20).some(function(r){return isMtd((r||[]).map(nm))})},th:function(s){var q=s.split('-');return +q[2]+' '+TH[q[1]-1]+' '+(+q[0]+543)}}})();
+  return {mtd:mtd,year:year,merge:merge,days:days,is:function(a){return a.slice(0,20).some(function(r){return isMtd((r||[]).map(nm))})},th:function(s){var q=s.split('-');return +q[2]+' '+TH[q[1]-1]+' '+(+q[0]+543)}}})();
 </script>
 <script>/* Shared parser: turns the raw sheet (array of arrays) of each Makro report into compact rows.
    Used both at build time (node) and in the page when new files are uploaded. */
