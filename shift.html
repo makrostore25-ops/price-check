@@ -251,8 +251,8 @@ function times() {
 }
 /* ---- ตารางทั้งเดือน ---- */
 const LV = ['AL', 'L', 'ลาป่วย'], RS = ['OFF', 'CDO'], at = (r, x) => (view === 'month' ? null : DB.edits[x + '-' + r.id]) ?? (r.s[x - 1] || '');
-/* ทุกวันต้องมี 01* 21* 03** 21** และ Duty Fresh กะ 03 (หรือ 47 แทน) กับกะ 21 อย่างละ 1 คน */
-const MUST = ['01*', '21*', '03**', '21**', '03F', '21F'], dn = c => c === '03F' ? 'Duty Fresh กะ 03 หรือ 47' : c.replace(/^(\d\d)F$/, 'Duty Fresh กะ $1'), isM = (v, c) => v === c || (c === '03F' && v === '47F'), duty = x => MUST.map(c => ({ c, who: DB.people.filter(r => isM(at(r, x), c)) })).filter(z => z.who.length !== 1);
+/* ทุกวันต้องมี 01* 21* 03** 21** และ Duty Fresh รอบเช้ากะ 03 (หรือ 02, 47 แทน) กับกะ 21 อย่างละ 1 คน */
+const MUST = ['01*', '21*', '03**', '21**', '03F', '21F'], dn = c => c === '03F' ? 'Duty Fresh รอบเช้า (กะ 02, 03 หรือ 47)' : c.replace(/^(\d\d)F$/, 'Duty Fresh กะ $1'), isM = (v, c) => v === c || (c === '03F' && (v === '47F' || v === '02F')), duty = x => MUST.map(c => ({ c, who: DB.people.filter(r => isM(at(r, x), c)) })).filter(z => z.who.length !== 1);
 const dutyWarn = x => { const b = duty(x); return b.length ? [`วันที่ ${x} ${MN[M() - 1]}: ` + b.map(z => z.who.length ? `${dn(z.c)} ซ้ำ ${z.who.length} คน (${z.who.map(name).join(', ')})` : `ไม่มี ${dn(z.c)}${/F$/.test(z.c) ? alt(x) : ''}`).join(' · ')] : [] };
 const alt = x => { const o = DB.people.filter(r => /^\d\dF$/.test(at(r, x)) && !MUST.some(c => isM(at(r, x), c))); return o.length ? ` (มีวงที่กะ ${o.map(r => cut(at(r, x))[0] + ' ' + name(r)).join(', ')})` : '' };
 const monthWarn = () => { const o = []; for (let x = 1; x <= N(); x++) o.push(...dutyWarn(x)); DB.all.forEach(r => { const no = [], bad = []; for (let x = 1; x <= N(); x++) { const c = cut(at(r, x))[0]; if (!c) no.push(x); else if (!isShift(c) && !AW.includes(c)) bad.push(`${x} (${c})`) } if (no.length) o.push(`${name(r)} ช่องกะว่าง วันที่ ${no.join(', ')}`); if (bad.length) o.push(`${name(r)} รหัสกะที่ไม่รู้จัก วันที่ ${bad.join(', ')}`) }); return o };
@@ -412,10 +412,16 @@ function parseMonth_(v, hidden, tab, posMap) {
   if (ym && title && ym[0] !== title) warn.push('ชื่อแท็บเป็น ' + ym[0] + ' แต่หัวตารางเขียนว่า ' + title);
   var Y = +month.slice(0, 4), M = +month.slice(5), days = new Date(Y, M, 0).getDate();
   var w = DOW_EN_.indexOf(txt_((v[hr - 1] || [])[c1]).slice(0, 3).toLowerCase()); if (w >= 0 && w !== new Date(Y, M - 1, 1).getDay()) warn.push('วันในสัปดาห์ของวันที่ 1 ในตารางไม่ตรงกับเดือน ' + month + ' ตรวจว่าเป็นตารางของเดือนนี้');
-  var people = [], seen = {};
+  var people = [], seen = {}, gap = 0;
   for (r = hr + 1; r < v.length; r++) {
     var first = txt_(v[r][nameCol]), nick = txt_(v[r][nameCol + 1]), pos = pos_(v[r][nameCol + 2], posMap);
-    if (!first) { if (people.length) break; continue; }
+    if (!first) {   // แถวซ่อน แถวเว้น หรือแถวที่ไม่มีชื่อ ให้ข้าม จบตารางเมื่อถึงแถวสรุป หรือเว้นว่างติดกัน 5 แถว
+      if (!people.length || (hidden && hidden[r])) continue;
+      if (v[r].slice(0, c1).some(function (x) { return /^(รวม|total|counter|shift)/i.test(txt_(x)); }) || ++gap >= 5) break;
+      if (v[r].slice(c1, c1 + days).some(function (x) { return txt_(x); })) warn.push('แถวที่ ' + (r + 1) + ' มีกะแต่ไม่มีชื่อจริง จึงไม่ได้นำเข้า');
+      continue;
+    }
+    gap = 0;
     if ((hidden && hidden[r]) || seen[first]) continue; seen[first] = 1;
     var s = []; for (c = 0; c < days; c++) s.push(code_(v[r][c1 + c])); var o = { row: r, id: first, first: first, nick: nick, pos: pos, s: s }; if (SKIP_POS_.indexOf(pos) >= 0) { o.only = 1; if (pos === 'จป') o.pos = 'จป.'; } people.push(o);
   }
