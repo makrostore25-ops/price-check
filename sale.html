@@ -102,7 +102,7 @@ var CSX=(function(){var DAY=864e5,nm=function(x){return String(x==null?'':x).rep
   /* จำนวนวันที่มียอดในปีนั้น */
   function days(Y){var n=0;if(Y)for(var i=0;i<366;i++)for(var k in Y)if(Y[k][i]){n++;break}return n}
   var TH=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-  return {mtd:mtd,year:year,merge:merge,days:days,is:function(a){return a.slice(0,20).some(function(r){return isMtd((r||[]).map(nm))})},th:function(s){var q=s.split('-');return +q[2]+' '+TH[q[1]-1]+' '+(+q[0]+543)}}})();
+  return {q:{},mtd:mtd,year:year,merge:merge,days:days,is:function(a){return a.slice(0,20).some(function(r){return isMtd((r||[]).map(nm))})},th:function(s){var q=s.split('-');return +q[2]+' '+TH[q[1]-1]+' '+(+q[0]+543)}}})();
 </script>
 <script>
 (()=>{
@@ -204,7 +204,7 @@ function dlg(err){const f=NEW.flash,l=`<a href="${FLASH_URL}" target="_blank" re
  <label class="dz" id="dz"><b>${f?'เลือกไฟล์ใหม่':'เลือกไฟล์ หรือลากมาวาง'}</b><small>เลือกแล้วหน้าจอเปลี่ยนเป็นยอดล่าสุดทันที</small><input class="vh" type="file" id="fi" accept=".xlsx,.xls"></label>${err?`<p class="er" role="alert">${esc(err)}</p>`:''}${f?`<button type="button" class="bt" id="go" style="width:100%">ใช้เป็นยอดของวันที่ ${thd(f.date)}</button>`:''}</div>`);
  $('fi').onchange=e=>take([...e.target.files]);const z=$('dz');z.ondragover=e=>{e.preventDefault();z.classList.add('on')};z.ondragleave=()=>z.classList.remove('on');z.ondrop=e=>{e.preventDefault();take([...e.dataTransfer.files])};if(f)$('go').onclick=()=>put(f)}
 /* รอบใหม่แทนที่รอบก่อนทั้งชุด */
-function put(f){Object.assign(S,{date:f.date,at:f.at,flash:f.flash});NEW={};try{localStorage.setItem('st25_flash',JSON.stringify({date:S.date,at:S.at,flash:S.flash}))}catch(e){}show();$('dlg').close();toast('อัปเดตเป็นรอบ '+hm(f.at)+' แล้ว ยอดรวม '+nf(f.total,0)+' บาท')}
+function put(f){Object.assign(S,{date:f.date,at:f.at,flash:f.flash});NEW={};try{localStorage.setItem('st25_flash',JSON.stringify({date:S.date,at:S.at,flash:S.flash}))}catch(e){}show();$('dlg').close();toast('อัปเดตเป็นรอบ '+hm(f.at)+' แล้ว ยอดรวม '+nf(f.total,0)+' บาท');share_(f)}
 async function take(fs){if(!fs.length)return;const er=[];try{await xl()}catch(e){return dlg(e.message)}
  const f=fs[0];try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:false});let r=null;for(const n of wb.SheetNames){r=readFlash(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}));if(r)break}
   if(!r)throw Error('ไฟล์ '+f.name+' ไม่ใช่ FlashSalebyClass_Report');const c=wb.Props?.CreatedDate,td=iso(new Date(Date.now()+7*36e5));r.at=c&&!isNaN(c)?+new Date(c):f.lastModified;if(r.date>td)throw Error('วันที่ขายในไฟล์เป็นวันในอนาคต');if(S.base&&r.date<=S.base.to)throw Error('วันที่ '+thd(r.date)+' มียอดปิดในระบบแล้ว');if(r.date<S.date)throw Error('ไฟล์นี้เป็นยอดวันที่ '+thd(r.date)+' เก่ากว่ายอดที่แสดงอยู่');if(r.date===S.date&&r.at<S.at)throw Error('ไฟล์นี้เป็นรอบ '+hm(r.at)+' เก่ากว่ารอบ '+hm(S.at)+' ที่แสดงอยู่');if(r.date===td)return put(r);NEW={flash:r};er.push('')}catch(e){NEW={};er.push(/[ก-๙]/.test(e.message)?e.message:'เปิดไฟล์ '+f.name+' ไม่ได้')}
@@ -213,7 +213,7 @@ $('upd').onclick=()=>{NEW={};dlg()};
 /* ยังไม่ใส่ไฟล์: หน้าเริ่มต้น */
 function show(){const on=!!S.flash;$('start').hidden=on;$('body').hidden=!on;$('upd').hidden=!on;$('sub').textContent='สาขา 025 สุพรรณบุรี';if(on)return draw();
  const td=iso(new Date(Date.now()+7*36e5)),y=+td.slice(0,4),want=iso(new Date(+pd(td)-DAY)),jan=td.endsWith('-01-01'),b=S.base,ok=(c,t,f)=>c?`<dd>${t}</dd>`:`<dd class="m">${f}</dd>`;
- $('start').innerHTML=`<h2>ยอดขายวันที่ ${thd(td)}</h2><p>โหลดรายงาน FlashSalebyClass_Report แล้วนำไฟล์มาใส่ด้านล่าง</p><a class="bt y ln" href="${FLASH_URL}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>เปิดหน้าโหลดยอด Flash Sale</a><label class="dz" id="dz0"><b>เลือกไฟล์ หรือลากมาวาง</b><small>ใช้ไฟล์เดียว เลือกแล้วแสดงยอดทันที</small><input class="vh" type="file" id="fi0" accept=".xlsx,.xls"></label><dl class="st"><dt>ยอดสะสม</dt>${jan?'<dd>เริ่มปีใหม่ นับจากยอดวันนี้</dd>':ok(b&&b.to===want,'ถึง '+(b?thd(b.to):''),b?'มีถึง '+thd(b.to)+' ควรถึง '+thd(want):'ยังไม่มี')}<dt>งบปี ${y+543}</dt>${ok(DB.bud[y],'มีแล้ว','ยังไม่มี')}<dt>ยอดขายปี ${y+542}</dt>${ok(DB.ly[y-1],'มีแล้ว','ยังไม่มี')}</dl>`;
+ $('start').innerHTML=`<h2>ยอดขายวันที่ ${thd(td)}</h2><p>วันนี้ยังไม่มีใครอัปยอด โหลดรายงาน FlashSalebyClass_Report แล้วนำไฟล์มาใส่ด้านล่าง</p><a class="bt y ln" href="${FLASH_URL}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>เปิดหน้าโหลดยอด Flash Sale</a><label class="dz" id="dz0"><b>เลือกไฟล์ หรือลากมาวาง</b><small>ใช้ไฟล์เดียว เลือกแล้วแสดงยอดทันที</small><input class="vh" type="file" id="fi0" accept=".xlsx,.xls"></label><dl class="st"><dt>ยอดสะสม</dt>${jan?'<dd>เริ่มปีใหม่ นับจากยอดวันนี้</dd>':ok(b&&b.to===want,'ถึง '+(b?thd(b.to):''),b?'มีถึง '+thd(b.to)+' ควรถึง '+thd(want):'ยังไม่มี')}<dt>งบปี ${y+543}</dt>${ok(DB.bud[y],'มีแล้ว','ยังไม่มี')}<dt>ยอดขายปี ${y+542}</dt>${ok(DB.ly[y-1],'มีแล้ว','ยังไม่มี')}</dl>`;
  $('fi0').onchange=e=>take([...e.target.files]);const z=$('dz0');z.ondragover=e=>{e.preventDefault();z.classList.add('on')};z.ondragleave=()=>z.classList.remove('on');z.ondrop=e=>{e.preventDefault();take([...e.dataTransfer.files])}}
 /* ===== PIN และโหลดข้อมูล (ชุดเดียวกับภาพรวมสาขา) ===== */
 /* จำข้อมูลไว้เฉพาะแท็บนี้ (หายเมื่อปิดแท็บหรือออกจากระบบ) ใช้ร่วมกัน: ภาพรวมสาขา, Item Lookup, Stock Location */
@@ -238,7 +238,7 @@ function wait(t){$('gForm').hidden=true;$('gWait').hidden=false;$('gate').classN
 function login(m){$('gate').className='';$('gWait').hidden=true;$('gForm').hidden=false;$('gErr').textContent=m||'';$('gPin').value='';$('gPin').focus()}
 async function load(){wait('กำลังโหลดข้อมูล');let c=PACK.get();if(c&&!c.role)c=null;const r=c||await call({action:'load'});if(!r.main)throw Error('ยังไม่มีข้อมูล ให้อัปเดตที่หน้าภาพรวมสาขาก่อน');let D;try{D=await unzip(r.main)}catch(e){if(!c)throw e;PACK.drop();return load()}if(!c)PACK.put(r);
  if(D.csb)DB=D.csb;S.base=D.cs||null;try{const f=JSON.parse(localStorage.getItem('st25_flash')||'null');if(f&&f.flash&&f.date===iso(new Date(Date.now()+7*36e5)))Object.assign(S,f);else localStorage.removeItem('st25_flash')}catch(e){}
- $('gate').hidden=true;$('app').hidden=false;$('adm').hidden=r.role!=='admin';show();if(c)setTimeout(()=>PACK.check(()=>call({action:'load'}),PACK.sig(c)),1200)}
+ $('gate').hidden=true;$('app').hidden=false;$('adm').hidden=r.role!=='admin';show();pull_(1).catch(()=>{});if(c)setTimeout(()=>PACK.check(()=>call({action:'load'}),PACK.sig(c)),1200)}
 $('gForm').onsubmit=async e=>{e.preventDefault();const p=$('gPin').value;if(!p)return;wait('กำลังตรวจ PIN…');try{const r=await call({action:'login',pin:p});keep(r.token);await load()}catch(x){login(x.message)}};
 /* ===== ผู้ดูแล: ข้อมูลเทียบ (ปุ่มขึ้นเฉพาะ PIN ผู้ดูแล) ===== */
 const LY_URL='http://raadw-adhoc.siammakro.co.th:7777/analytics/saw.dll?PortalGo&Action=prompt&path=%2Fusers%2Fstalc002501%2FST25%2FTest%20Create%2FCheck%20sale%20Update-1';
@@ -255,7 +255,18 @@ async function admTake(fs){if(!fs.length)return;adm('','','กำลังอ่
   const r=await call({action:'load'}),D=await unzip(r.main),got=[];for(const o of yr){D.csb=CSX.merge(D.csb,o);for(const y in o.ly)got.push('ยอดขายปี '+(+y+543)+' '+CSX.days(o.ly[y])+' วัน');for(const y in o.bud)got.push('งบปี '+(+y+543)+' '+CSX.days(o.bud[y])+' วัน')}for(const[a,m]of cs){D.cs=CSX.mtd(a,D.csb,m);got.push('ยอดสะสมถึง '+thd(D.cs.to))}
   await call({action:'save',main:await zip(D),cust:r.cust||null});PACK.drop();call({action:'load'}).then(PACK.put).catch(()=>{});
   DB=D.csb||DB;S.base=D.cs||null;show();adm('บันทึกแล้ว: '+got.join(', '))}catch(e){if(e.code==='auth')return login(e.message);adm('',/[ก-๙]/.test(e.message)?e.message:'บันทึกไม่ได้ ลองอีกครั้ง')}}
-$('adm').onclick=()=>adm();
+/* ดึงข้อมูลเทียบล่าสุดจากระบบ เผื่ออัปจากหน้าภาพรวมสาขาหรือเครื่องอื่นหลังเปิดหน้านี้ */
+let syncAt=Date.now(),seen='';
+/* ยอดรอบล่าสุดใช้ร่วมกันทุกเครื่อง: ระบบเก็บรอบเดียว รอบใหม่ทับรอบเก่า */
+const today_=()=>iso(new Date(Date.now()+7*36e5));
+function take_(f,say){if(!f||!f.flash||f.date!==today_())return false;if(S.flash&&S.date===f.date&&S.at>=f.at)return false;const had=!!S.flash;Object.assign(S,{date:f.date,at:f.at,flash:f.flash});try{localStorage.setItem('st25_flash',JSON.stringify({date:S.date,at:S.at,flash:S.flash}))}catch(e){}show();if(say&&had)toast('มียอดรอบใหม่ '+hm(f.at)+' จากเครื่องอื่น');return true}
+async function pull_(say){const r=await call({action:'flash'});if($('dlg').open)return;if(!take_(r.flash,say)&&S.flash&&S.date===today_()&&(!r.flash||r.flash.date!==S.date||r.flash.at<S.at))share_(S,1)}
+async function share_(f,quiet){try{const r=await call({action:'flashsave',data:{date:f.date,at:f.at,flash:f.flash}});if(r.older){take_(r.flash);toast('มียอดรอบ '+hm(r.flash.at)+' ที่ใหม่กว่าในระบบแล้ว จึงแสดงรอบนั้น')}else if(!quiet)toast('อัปเดตเป็นรอบ '+hm(f.at)+' แล้ว ทุกเครื่องเห็นยอดนี้')}
+ catch(e){if(quiet)return;if(e.code==='auth'){login(e.message);return}toast(/ไม่รู้จักคำสั่ง/.test(e.message)?'อัปเดตแล้ว แต่เครื่องอื่นยังไม่เห็น เพราะยังไม่ได้อัปเดต Apps Script':'อัปเดตในเครื่องนี้แล้ว แต่ส่งให้เครื่องอื่นไม่สำเร็จ: '+e.message)}}
+setInterval(()=>{if(document.visibilityState==='visible'&&!$('app').hidden&&!$('dlg').open)pull_(1).catch(()=>{})},18e4);
+async function sync(){syncAt=Date.now();const r=await call({action:'load'});if(!r.main)return;PACK.put(r);const k=PACK.sig(r);if(k===seen)return;const D=await unzip(r.main);seen=k;DB=D.csb||{ly:{},bud:{}};S.base=D.cs||null;if($('body').hidden||S.flash)show()}
+$('adm').onclick=async()=>{adm('','','กำลังเช็กข้อมูลล่าสุด…');try{await sync();if($('dlg').open)adm()}catch(e){if(e.code==='auth'){$('dlg').close();return login(e.message)}if($('dlg').open)adm('',e.message)}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||$('app').hidden||$('dlg').open)return;pull_(1).catch(()=>{});if(Date.now()-syncAt>3e4)sync().catch(()=>{})});
 
 if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)){login('ยังไม่ได้ใส่ลิงก์ /exec ในไฟล์ report-config.js');$('gPin').disabled=true}else if(tok)load().catch(e=>login(e.message));else login();
 })();
