@@ -107,7 +107,7 @@ main.sh:has(#vDay:not([hidden])){padding:10px!important}.cols>.c{padding:10px 12
 <header class="mast"><div class="wrap"><div class="brandrow"><div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg></div><div><div class="store" id="src">ข้อความตารางกะทีมบริหาร</div><h1 id="ttl">สรุปกะรายวัน</h1></div></div>
 <div id="dbar" hidden><button class="b ar" id="prev" type="button" aria-label="วันก่อนหน้า"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="dow" aria-live="polite"></h2><button class="b ar" id="next" type="button" aria-label="วันถัดไป"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><button class="b" id="now" type="button">วันนี้</button><select id="mon" aria-label="เลือกเดือน"></select></div><div class="tools" id="tools" hidden><span class="hint" id="st" role="status"></span><button class="hb" id="ref" type="button">รีเฟรช</button><button class="hb" id="lock" type="button">ออก</button></div></div></header>
 <main class="sh">
-<section class="c" id="gate"><h2>ใส่ PIN เพื่อดูตารางกะ</h2><p class="mu">ใช้ PIN เดียวกับภาพรวมสาขา</p><form id="gf"><label for="pin" class="vh">PIN</label><input id="pin" type="password" autocomplete="off" maxlength="64" required><button class="b p" id="go">เข้าใช้งาน</button></form><p class="er" id="ge" role="alert"></p></section>
+<section class="c" id="gate"><h2>ใส่ PIN เพื่อดูตารางกะ</h2><p class="mu">ใช้ PIN เดียวกับ Store Overview</p><form id="gf"><label for="pin" class="vh">PIN</label><input id="pin" type="password" autocomplete="off" maxlength="64" required><button class="b p" id="go">เข้าใช้งาน</button></form><p class="er" id="ge" role="alert"></p></section>
 <div class="sk" id="sk" hidden></div>
 <div id="app" hidden>
 <div id="warn" hidden></div>
@@ -172,7 +172,7 @@ const text = () => {
   return o;
 };
 /* ---- ติดต่อ Apps Script ---- */
-/* PIN เดียวกับภาพรวมสาขา: ใส่ที่หน้าไหนก่อนก็ได้ (จำไว้เฉพาะแท็บนี้) */
+/* PIN เดียวกับ Store Overview: ใส่ที่หน้าไหนก่อนก็ได้ (จำไว้เฉพาะแท็บนี้) */
 const RT = 'st25_report_token', rep = v => { try { if (v === undefined) return sessionStorage.getItem(RT); v ? sessionStorage.setItem(RT, v) : sessionStorage.removeItem(RT) } catch (e) { return null } };
 async function post(url, o) {
   let r, t; try { r = await fetch(url, { method: 'POST', body: JSON.stringify(o) }); t = await r.text() } catch (e) { throw new Error('ติดต่อ Google ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่') }

@@ -88,10 +88,10 @@ main{margin-top:0!important;min-height:calc(100dvh - 68px)!important;padding-bot
 <p class="nt">A = ยอดขายจริง · B = งบ · Growth = เทียบงบ · LFL = เทียบปีที่แล้ว</p>
 </div></main>
 <dialog id="dlg" aria-labelledby="dt"></dialog><div id="toast" role="status" hidden></div>
-<div id="gate" class="sk"><div class="skl" role="status"><header>Check Sale<span id="skT">กำลังเตรียมข้อมูล</span></header><div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="gb"><h1>Check Sale</h1><form id="gForm" hidden><p>ใช้ PIN เดียวกับภาพรวมสาขา</p><label for="gPin">PIN</label><input id="gPin" type="password" autocomplete="current-password"><button class="bt p" type="submit">เปิดใช้งาน</button><p class="e" id="gErr" role="alert"></p></form><div id="gWait"><div class="spin"></div><span id="gMsg" role="status">กำลังโหลดข้อมูล…</span></div></div></div><script>try{if(!sessionStorage.getItem('st25_report_token'))document.getElementById('gate').className=''}catch(e){}</script>
+<div id="gate" class="sk"><div class="skl" role="status"><header>Check Sale<span id="skT">กำลังเตรียมข้อมูล</span></header><div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="gb"><h1>Check Sale</h1><form id="gForm" hidden><p>ใช้ PIN เดียวกับ Store Overview</p><label for="gPin">PIN</label><input id="gPin" type="password" autocomplete="current-password"><button class="bt p" type="submit">เปิดใช้งาน</button><p class="e" id="gErr" role="alert"></p></form><div id="gWait"><div class="spin"></div><span id="gMsg" role="status">กำลังโหลดข้อมูล…</span></div></div></div><script>try{if(!sessionStorage.getItem('st25_report_token'))document.getElementById('gate').className=''}catch(e){}</script>
 <script src="menu.js"></script>
 <script src="report-config.js"></script>
-<script>/* ข้อมูลสำหรับหน้า Check Sale: เก็บรวมกับข้อมูลภาพรวมสาขา แต่ไม่แสดงในหน้านี้ */
+<script>/* ข้อมูลสำหรับหน้า Check Sale: เก็บรวมกับข้อมูล Store Overview แต่ไม่แสดงในหน้านี้ */
 var CSX=(function(){var DAY=864e5,nm=function(x){return String(x==null?'':x).replace(/\s+/g,' ').trim().toLowerCase()},num=function(x){if(typeof x==='number')return isFinite(x)?x:0;var n=parseFloat(String(x==null?'':x).replace(/,/g,''));return isFinite(n)?n:0},iso=function(t){return new Date(t).toISOString().slice(0,10)},rows=function(ws){return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null})};
   var isMtd=function(H){return H.indexOf('department number')>=0&&H.indexOf('sale_mtd')>=0&&H.indexOf('sale_ytd')>=0};
   /* 1.0 MTD_YTD Sale: ไฟล์ไม่มีวันที่ จึงเทียบงบรายวันในไฟล์กับงบที่เก็บไว้ ถ้าเทียบไม่ได้ใช้วันก่อนวันที่สร้างไฟล์ */
@@ -133,7 +133,7 @@ function calc(S,B){const t=pd(S.date),y=t.getUTCFullYear(),m=t.getUTCMonth(),d1=
    [jan?D:S.mtd&&q[1]!=null?q[1]+D:null,sum(B.bud,p,utc(y,0,1),t),sum(B.ly,p,utc(y-1,0,1),e)]]}
  return ROWS.map(r=>{const g=!Array.isArray(r),ds=g?r.d:[r[0]];return{n:g?r.n:r[1],k:g?r.k:'',h:!g&&r[2],v:[0,1,2].map(i=>[0,1,2].map(j=>ds.reduce((s,p)=>s==null||o[p][i][j]==null?null:s+o[p][i][j],0)))}})}
 /* FlashSale เป็นยอดสะสมของทั้งวัน จึงใช้เฉพาะรอบล่าสุด รอบใหม่แทนที่รอบเก่า ไม่เก็บและไม่บวกรวมข้ามรอบ
-   MTD, YTD = ยอดสะสมจากภาพรวมสาขา + FlashSale รอบล่าสุด ขึ้นเดือนหรือปีใหม่เริ่มนับจากศูนย์เอง */
+   MTD, YTD = ยอดสะสมจาก Store Overview + FlashSale รอบล่าสุด ขึ้นเดือนหรือปีใหม่เริ่มนับจากศูนย์เอง */
 const iso=d=>d.toISOString().slice(0,10);
 function carry(){S.miss=[];const t=pd(S.date),y=t.getUTCFullYear(),m=t.getUTCMonth(),b=S.base&&S.base.to<S.date?S.base:null,bt=b&&pd(b.to),o={},miss=[];
  const run=(a,k,use)=>{let gap=0;for(const p of KNOWN){(o[p]=o[p]||[0,0])[k]=use?(b.v[p]||[0,0])[k]:0}for(let d=use?+bt+DAY:+a;d<+t;d+=DAY){gap=1;const s=iso(new Date(d));if(use&&!miss.includes(s))miss.push(s)}if(!use&&gap)for(const p of KNOWN)o[p][k]=null};
@@ -176,7 +176,7 @@ function draw(){carry();T=calc(S,DB);T.forEach(r=>{if(!r.k&&none(r))r.h=1});cons
  const w=[],y=+S.date.slice(0,4);
  if(!DB.bud[y])w.push(`ยังไม่มีงบปี ${y+543} ช่องงบและ Growth จึงขึ้นขีด`);if(!DB.ly[y-1])w.push(`ยังไม่มียอดขายปี ${y+542} ช่องเทียบปีที่แล้วจึงขึ้นขีด`);
  else if(T.at(-1).v[0][2]==null)w.push('รายวันไม่มียอดปีที่แล้วให้เทียบ เพราะสูตรเดิมเทียบกับวันเดียวกันของสัปดาห์ ซึ่งวันนี้ไปตกที่ '+thd(new Date(+edate(pd(S.date))+DAY).toISOString().slice(0,10)));
- if(T.at(-1).v[2][0]==null||T.at(-1).v[1][0]==null)w.push(S.base?'ยอดสะสมในภาพรวมสาขามีถึง '+thd(S.base.to)+' ใช้กับเดือนนี้ไม่ได้ ช่อง MTD หรือ YTD จึงขึ้นขีด ให้ผู้ดูแลอัปไฟล์ 1.0 MTD_YTD Sale ใหม่':'ยังไม่มีไฟล์ 1.0 MTD_YTD Sale ในภาพรวมสาขา ช่อง MTD และ YTD จึงขึ้นขีด');if(S.miss.length){const n=S.miss.length;w.push(`MTD และ YTD ยังไม่รวมยอด${n>1?'วันที่ '+thd(S.miss[0])+' ถึง '+thd(S.miss[n-1]):'วันที่ '+thd(S.miss[0])} ให้ผู้ดูแลอัปไฟล์ 1.0 MTD_YTD Sale ในภาพรวมสาขา`)}
+ if(T.at(-1).v[2][0]==null||T.at(-1).v[1][0]==null)w.push(S.base?'ยอดสะสมใน Store Overview มีถึง '+thd(S.base.to)+' ใช้กับเดือนนี้ไม่ได้ ช่อง MTD หรือ YTD จึงขึ้นขีด ให้ผู้ดูแลอัปไฟล์ 1.0 MTD_YTD Sale ใหม่':'ยังไม่มีไฟล์ 1.0 MTD_YTD Sale ใน Store Overview ช่อง MTD และ YTD จึงขึ้นขีด');if(S.miss.length){const n=S.miss.length;w.push(`MTD และ YTD ยังไม่รวมยอด${n>1?'วันที่ '+thd(S.miss[0])+' ถึง '+thd(S.miss[n-1]):'วันที่ '+thd(S.miss[0])} ให้ผู้ดูแลอัปไฟล์ 1.0 MTD_YTD Sale ใน Store Overview`)}
  const ex=Object.keys({...S.flash,...S.mtd}).filter(p=>!KNOWN.has(+p)&&((S.flash[p]||0)||(S.mtd?.[p]?.[0]||0)>1000));if(ex.length)w.push('มีแผนกที่ไม่อยู่ในตาราง: '+ex.join(', '));
  $('warn').hidden=!w.length;$('warn').innerHTML=w.length>1?'<ul><li>'+w.map(esc).join('</li><li>')+'</li></ul>':esc(w[0]||'');
  $('kp').innerHTML=PER.map((p,i)=>{const[a,b,l]=t.v[i],r=a!=null&&b?a/b*100:0,f=x=>x==null?'-':nf(x/1e6,2)+' ล้าน';return`<article class="k"><h3>${['ยอดขายวันนี้','MTD เดือนนี้','YTD ปีนี้'][i]}</h3><div class="v">${a==null?'-':nf(a/1e6,2)}<small>ล้าน</small></div><div class="pb"><i style="width:${Math.max(0,Math.min(100,r)).toFixed(1)}%"></i></div><dl><dt>งบ</dt><dd>${f(b)}${b?` <span style="color:var(--mt)">(ทำได้ ${nf(r,1)}%)</span>`:''}</dd><dd class="r">${chip(pct(a,b))}</dd><dt>ปีก่อน</dt><dd>${f(l)}</dd><dd class="r">${chip(pct(a,l))}</dd></dl></article>`}).join('');
@@ -223,8 +223,8 @@ function show(){const on=!!S.flash;$('start').hidden=on;$('body').hidden=!on;$('
  const td=iso(new Date(Date.now()+7*36e5)),y=+td.slice(0,4),want=iso(new Date(+pd(td)-DAY)),jan=td.endsWith('-01-01'),b=S.base,ok=(c,t,f)=>c?`<dd>${t}</dd>`:`<dd class="m">${f}</dd>`;
  $('start').innerHTML=`<h2>ยอดขายวันที่ ${thd(td)}</h2><p class="only">ยังไม่มียอดของวันนี้ พออัปจากคอมแล้ว หน้านี้จะขึ้นยอดเอง</p><p class="nogo">วันนี้ยังไม่มีใครอัปยอด โหลดรายงาน FlashSalebyClass_Report แล้วนำไฟล์มาใส่ด้านล่าง</p><a class="bt y ln nogo" href="${FLASH_URL}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>เปิดหน้าโหลดยอด Flash Sale</a><label class="dz nogo" id="dz0"><b>เลือกไฟล์ หรือลากมาวาง</b><small>ใช้ไฟล์เดียว เลือกแล้วแสดงยอดทันที</small><input class="vh" type="file" id="fi0" accept=".xlsx,.xls"></label><dl class="st"><dt>ยอดสะสม</dt>${jan?'<dd>เริ่มปีใหม่ นับจากยอดวันนี้</dd>':ok(b&&b.to===want,'ถึง '+(b?thd(b.to):''),b?'มีถึง '+thd(b.to)+' ควรถึง '+thd(want):'ยังไม่มี')}<dt>งบปี ${y+543}</dt>${ok(DB.bud[y],'มีแล้ว','ยังไม่มี')}<dt>ยอดขายปี ${y+542}</dt>${ok(DB.ly[y-1],'มีแล้ว','ยังไม่มี')}</dl>`;
  $('fi0').onchange=e=>take([...e.target.files]);const z=$('dz0');z.ondragover=e=>{e.preventDefault();z.classList.add('on')};z.ondragleave=()=>z.classList.remove('on');z.ondrop=e=>{e.preventDefault();take([...e.dataTransfer.files])}}
-/* ===== PIN และโหลดข้อมูล (ชุดเดียวกับภาพรวมสาขา) ===== */
-/* จำข้อมูลไว้เฉพาะแท็บนี้ (หายเมื่อปิดแท็บหรือออกจากระบบ) ใช้ร่วมกัน: ภาพรวมสาขา, Item Lookup, Stock Location */
+/* ===== PIN และโหลดข้อมูล (ชุดเดียวกับ Store Overview) ===== */
+/* จำข้อมูลไว้เฉพาะแท็บนี้ (หายเมื่อปิดแท็บหรือออกจากระบบ) ใช้ร่วมกัน: Store Overview, Item Lookup, Stock Location */
 var PACK=(function(){var K='st25_pack';
   function get(){try{var p=JSON.parse(sessionStorage.getItem(K)||'null');return p&&p.main?p:null}catch(e){return null}}
   function drop(all){try{sessionStorage.removeItem(K);if(all)sessionStorage.removeItem('st25_map_1cb5f7')}catch(e){}}
@@ -244,7 +244,7 @@ async function call(o){var r,j;try{r=await fetch(API,{method:'POST',body:JSON.st
 async function unzip(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}
 function wait(t){$('gForm').hidden=true;$('gWait').hidden=false;$('gate').className='sk';$('gMsg').textContent=$('skT').textContent=t}
 function login(m){$('gate').className='';$('gWait').hidden=true;$('gForm').hidden=false;$('gErr').textContent=m||'';$('gPin').value='';$('gPin').focus()}
-async function load(){wait('กำลังโหลดข้อมูล');let c=PACK.get();if(c&&!c.role)c=null;const r=c||await call({action:'load'});if(!r.main)throw Error('ยังไม่มีข้อมูล ให้อัปเดตที่หน้าภาพรวมสาขาก่อน');let D;try{D=await unzip(r.main)}catch(e){if(!c)throw e;PACK.drop();return load()}if(!c)PACK.put(r);
+async function load(){wait('กำลังโหลดข้อมูล');let c=PACK.get();if(c&&!c.role)c=null;const r=c||await call({action:'load'});if(!r.main)throw Error('ยังไม่มีข้อมูล ให้อัปเดตที่หน้า Store Overview ก่อน');let D;try{D=await unzip(r.main)}catch(e){if(!c)throw e;PACK.drop();return load()}if(!c)PACK.put(r);
  if(D.csb)DB=D.csb;S.base=D.cs||null;try{const f=JSON.parse(localStorage.getItem('st25_flash')||'null');if(f&&f.flash&&f.date===iso(new Date(Date.now()+7*36e5)))Object.assign(S,f);else localStorage.removeItem('st25_flash')}catch(e){}
  $('gate').hidden=true;$('app').hidden=false;$('adm').hidden=r.role!=='admin';show();pull_(1).catch(()=>{});if(c)setTimeout(()=>PACK.check(()=>call({action:'load'}),PACK.sig(c)),1200)}
 $('gForm').onsubmit=async e=>{e.preventDefault();const p=$('gPin').value;if(!p)return;wait('กำลังตรวจ PIN…');try{const r=await call({action:'login',pin:p});keep(r.token);await load()}catch(x){login(x.message)}};
@@ -263,7 +263,7 @@ async function admTake(fs){if(!fs.length)return;adm('','','กำลังอ่
   const r=await call({action:'load'}),D=await unzip(r.main),got=[];for(const o of yr){D.csb=CSX.merge(D.csb,o);for(const y in o.ly)got.push('ยอดขายปี '+(+y+543)+' '+CSX.days(o.ly[y])+' วัน');for(const y in o.bud)got.push('งบปี '+(+y+543)+' '+CSX.days(o.bud[y])+' วัน')}for(const[a,m]of cs){D.cs=CSX.mtd(a,D.csb,m);got.push('ยอดสะสมถึง '+thd(D.cs.to))}
   await call({action:'save',main:await zip(D),cust:r.cust||null});PACK.drop();call({action:'load'}).then(PACK.put).catch(()=>{});
   DB=D.csb||DB;S.base=D.cs||null;show();adm('บันทึกแล้ว: '+got.join(', '))}catch(e){if(e.code==='auth')return login(e.message);adm('',/[ก-๙]/.test(e.message)?e.message:'บันทึกไม่ได้ ลองอีกครั้ง')}}
-/* ดึงข้อมูลเทียบล่าสุดจากระบบ เผื่ออัปจากหน้าภาพรวมสาขาหรือเครื่องอื่นหลังเปิดหน้านี้ */
+/* ดึงข้อมูลเทียบล่าสุดจากระบบ เผื่ออัปจากหน้า Store Overview หรือเครื่องอื่นหลังเปิดหน้านี้ */
 let syncAt=Date.now(),seen='';
 /* ยอดรอบล่าสุดใช้ร่วมกันทุกเครื่อง: ระบบเก็บรอบเดียว รอบใหม่ทับรอบเก่า */
 const today_=()=>iso(new Date(Date.now()+7*36e5));
