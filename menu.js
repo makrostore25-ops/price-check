@@ -18,12 +18,21 @@ const I = {
 };
 // k = ส่วนที่ต่อท้ายลิงก์ของแต่ละระบบ
 const MENU = [
-  { app: 'price', h: 'รายงานสาขา', c: '#004C97', bg: '#E3EEFA', items: [['report.html', 'board', 'Store Overview'], ['daily.html', 'day', 'Daily Report'], ['sale.html', 'bill', 'Check Sale'], ['gap.html', 'gap', 'Gap Check'], ['item.html', 'find', 'Item Lookup'], ['map.html', 'pin', 'Stock Location']] },
-  { app: 'price', h: 'ป้ายราคา', c: '#B3000C', bg: '#FBE4E6', items: [['manager.html', 'tag', 'ติดตามการเปลี่ยนป้าย'], ['history.html', 'line', 'ประวัติการปรับราคา'], ['admin.html', 'shield', 'ผู้ดูแลระบบ']] },
+  { app: 'price', h: 'รายงานประจำวัน', c: '#004C97', bg: '#E3EEFA', items: [['report.html', 'board', 'Store Overview'], ['daily.html', 'day', 'Daily Report'], ['sale.html', 'bill', 'Check Sale'], ['gap.html', 'gap', 'Gap Check']] },
+  { app: 'price', h: 'สินค้าและป้ายราคา', c: '#004C97', bg: '#E3EEFA', items: [['item.html', 'find', 'Item Lookup'], ['map.html', 'pin', 'Stock Location'], ['manager.html', 'tag', 'ติดตามการเปลี่ยนป้าย'], ['history.html', 'line', 'ประวัติการปรับราคา'], ['admin.html', 'shield', 'ผู้ดูแลระบบ']] },
   { app: 'price', h: 'กะการทำงาน', c: '#004C97', bg: '#E3EEFA', items: [['shift.html#month', 'cal', 'ตารางกะ'], ['shift.html', 'chat', 'สรุปกะรายวัน']] },
-  { app: 'hht', h: 'เครื่อง HHT', c: '#0B6B5F', bg: '#DDEFEB', items: [['dashboard', 'hht', 'สถานะเครื่อง'], ['history', 'cal', 'ประวัติการใช้งาน'], ['timeline', 'time', 'ไทม์ไลน์']] },
-  { app: 'box', h: 'กล่องเอกสาร', c: '#00549E', bg: '#DCEBFA', items: [['add', 'add', 'ลงทะเบียนกล่อง'], ['reg', 'doc', 'พิมพ์ใบคุม'], ['ship', 'ship', 'จัดส่ง Iron'], ['search', 'find', 'ค้นหาและแก้ไข'], ['dash', 'dash', 'ภาพรวมกล่องเอกสาร']] }
+  { app: 'hht', fold: 'hht', h: 'เครื่อง HHT', c: '#0B6B5F', bg: '#DDEFEB', items: [['dashboard', 'hht', 'สถานะเครื่อง'], ['history', 'cal', 'ประวัติการใช้งาน'], ['timeline', 'time', 'ไทม์ไลน์']] },
+  { app: 'box', fold: 'add', h: 'กล่องเอกสาร', c: '#00549E', bg: '#DCEBFA', items: [['add', 'add', 'ลงทะเบียนกล่อง'], ['reg', 'doc', 'พิมพ์ใบคุม'], ['ship', 'ship', 'จัดส่ง Iron'], ['search', 'find', 'ค้นหาและแก้ไข'], ['dash', 'dash', 'ภาพรวมกล่องเอกสาร']] }
 ];
+// กลุ่มที่มี fold = พับได้ กางให้เองเมื่ออยู่ในหน้าของกลุ่มนั้น
+const foldCss = document.createElement('style');
+foldCss.textContent = `.sm .sm-g{display:flex;align-items:center;gap:12px;flex:none;width:100%;min-height:46px;margin-top:5px;padding:0 11px;border:0;border-top:1px solid rgba(255,255,255,.2);border-radius:0;background:transparent;color:#fff;font-size:15px;font-weight:400!important;text-align:left;white-space:nowrap;box-sizing:border-box;cursor:pointer}
+.sm .sm-g+.sm-w+.sm-g{margin-top:0}.sm .sm-g:hover{background:rgba(255,255,255,.14)}
+.sm .sm-g small{margin-left:auto;font-size:13px;opacity:.88}.sm .sm-g svg.v{width:18px;height:18px}.sm .sm-g[aria-expanded=true] svg.v{transform:rotate(180deg)}
+.sm .sm-w{display:flex;flex-direction:column;gap:3px;flex:none;padding:0 0 6px 12px}.sm .sm-w[hidden]{display:none}
+@media(min-width:761px){html.sm-min .sm .sm-g :is(span,small,.v){display:none}html.sm-min .sm .sm-w{padding-left:0}}
+@media(min-width:761px) and (min-height:781px) and (max-height:960px){.sm:has(.sm-w:not([hidden])) .sm-i{min-height:33px!important}.sm:has(.sm-w:not([hidden])) .sm-g{min-height:40px}}@media(min-width:761px) and (max-height:780px){.sm .sm-g{min-height:38px}}`;
+document.head.append(foldCss);
 const isExec = u => /^https:\/\/script\.google\.com\/.+\/exec$/.test(u);
 // ลิงก์ของระบบอื่น — ถ้าลิงก์เปลี่ยน แก้ที่ 2 บรรทัดนี้ที่เดียว ทุกเครื่องเปลี่ยนตาม
 const LINK = {
@@ -284,11 +293,11 @@ root.classList.toggle('sm-min', saved === null ? innerWidth < 1350 : saved === '
 const nav = document.createElement('nav'); nav.className = 'sm'; nav.setAttribute('aria-label', 'เมนูหลัก');
 const extra = { reg: '<span class="badge" id="regBadge"></span>', ship: '<span class="sm-tag">PIN</span><span class="badge" id="shipBadge" style="margin-left:0"></span>' };
 nav.innerHTML = `<div class="sm-top"><button class="sm-tg" type="button">${svg('M4 7h16M4 12h16M4 17h16')}</button><div><b>ระบบงานสาขา 025</b><small>สุพรรณบุรี</small></div></div>`
-  + MENU.map((g, n) => `<h2 class="${n ? '' : 'f'}" style="color:${g.c}">${g.h}</h2>` + g.items.map(([k, i, t]) => {
+  + MENU.map((g, n) => (g.fold ? `<button class="sm-g" type="button" title="${g.h}" aria-expanded="${g.app === SELF}">${svg(I[g.fold])}<span>${g.h}</span><small>${g.items.length}</small><svg class="v" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="sm-w"${g.app === SELF ? '' : ' hidden'}>` : `<h2 class="${n ? '' : 'f'}" style="color:${g.c}">${g.h}</h2>`) + g.items.map(([k, i, t]) => {
     const inner = `${svg(I[i], g.c)}<span>${t}</span>${SELF === 'box' && g.app === 'box' ? extra[k] || '' : k === 'ship' || k === 'admin.html' ? '<span class="sm-tag">PIN</span>' : ''}`;
     if (g.app === SELF && SELF !== 'price') return `<button class="sm-i" type="button" title="${t}" data-go="${k}" style="--sm-on:${g.bg}">${inner}</button>`;
     return `<a class="sm-i" title="${t}" data-app="${g.app}" data-k="${k}" style="--sm-on:${g.bg}" target="${TARGET}" href="${at(urlOf(g.app, k) || '#')}">${inner}</a>`;
-  }).join('')).join('')
+  }).join('') + (g.fold ? '</div>' : '')).join('')
   + `<button class="sm-i sm-set" type="button" title="ตั้งค่าลิงก์"${LINK.hht && LINK.box ? ' style="display:none"' : ''}>${svg(I.link)}<span>ตั้งค่าลิงก์</span></button>`;
 const fab = document.createElement('button'); fab.className = 'sm-fab'; fab.type = 'button'; fab.setAttribute('aria-label', 'เปิดเมนู'); fab.innerHTML = svg('M4 7h16M4 12h16M4 17h16');
 const back = document.createElement('button'); back.className = 'sm-bk'; back.type = 'button'; back.setAttribute('aria-label', 'ปิดเมนู');
@@ -307,6 +316,7 @@ tg.addEventListener('click', () => {
 fab.addEventListener('click', () => { root.classList.add('sm-show'); tg.focus() });
 back.addEventListener('click', () => root.classList.remove('sm-show'));
 nav.addEventListener('click', e => {
+  const g = e.target.closest('.sm-g'); if (g) { const o = g.getAttribute('aria-expanded') !== 'true'; g.setAttribute('aria-expanded', o); g.nextElementSibling.hidden = !o; if (o) g.nextElementSibling.lastElementChild.scrollIntoView({ block: 'nearest' }); return }
   const b = e.target.closest('.sm-i'); if (!b) return;
   if (b.dataset.go) { root.classList.remove('sm-show'); window.smGo(b.dataset.go); return }
   if (b.dataset.app && !base(b.dataset.app)) { e.preventDefault(); noLink(b.dataset.app, b.dataset.k) }
