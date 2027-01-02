@@ -152,7 +152,7 @@ function readFlash(R){let tc=-1,date='',store='',o={},g=null,dv=0;
    const q=t.findIndex(x=>/^Store\b/i.test(x));if(q>=0)store=(t.slice(q+1).join(' ').match(/\d+/)||[''])[0];
    if(t.includes('Dept')&&t.some(x=>/^Total Sale$/i.test(x)))tc=t.findIndex(x=>/^Total Sale$/i.test(x));continue}
   for(const x of t){const m=x.match(/^Department (\d+) Total$/i);if(m)o[m[1]]=(o[m[1]]||0)+(num(r[tc])??num(r[tc+1])??0);else if(/^Grand Total$/i.test(x)&&g==null)g=num(r[tc+1])??num(r[tc])}}
- if(tc<0||!Object.keys(o).length)return null;
+ if(tc>=0&&!Object.keys(o).length&&!date)throw Error('ไฟล์ Flash Sale นี้ว่าง ไม่มียอดขาย ให้กดปุ่มโหลดไฟล์ใหม่ แล้วเลือกไฟล์ล่าสุด');if(tc<0||!Object.keys(o).length)return null;
  if(!date)throw Error('ไฟล์ FlashSale ไม่มีวันที่ขาย กรุณาโหลดใหม่จากระบบ');if(store&&+store!==25)throw Error('ไฟล์ FlashSale เป็นของสาขา '+store+' ไม่ใช่สาขา 25');
  const t=Object.values(o).reduce((a,b)=>a+b,0);if(g!=null&&Math.abs(t-g)>5)throw Error('ยอดรวมแผนกไม่ตรงกับ Grand Total ในไฟล์ FlashSale กรุณาโหลดใหม่');
  return{kind:'flash',date,flash:o,total:t}}
@@ -206,7 +206,7 @@ try{if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[new 
 $('share').onclick=async()=>{try{await navigator.share({files:[new File([img||await shot()],fname(),{type:'image/png'})]})}catch(e){if(e.name!=='AbortError')toast('แชร์ไม่ได้ ลองปุ่มคัดลอกเป็นรูปแทน')}};
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b){view=+b.dataset.v;table()}};
 /* ===== อัปเดตยอดขาย ===== */
-const FLASH_URL='http://raadw-app.siammakro.co.th:7777/xmlpserver/Makro_RA_Report/StoreOperation/FlashSalebyClass/FlashSalebyClass.xdo?_xpf=&_xpt=1&_xdo=%2FMakro_RA_Report%2FStoreOperation%2FFlashSalebyClass%2FFlashSalebyClass.xdo&_xmode=&_xt=Report&_xf=xlsx&_xautorun=true';let NEW={};
+const FLASH_URL='http://raadw-app.siammakro.co.th:7777/xmlpserver/Makro_RA_Report/StoreOperation/FlashSalebyClass/FlashSalebyClass.xdo?_xpf=&_xpt=1&_xdo=%2FMakro_RA_Report%2FStoreOperation%2FFlashSalebyClass%2FFlashSalebyClass.xdo&_xmode=&_paramsPM_STORE=25&_paramsPM_LOC=25&_paramsPM_LOCATION=25&_xt=Report&_xf=xlsx&_xautorun=true';let NEW={};
 function dlg(err){const f=NEW.flash,l=`<a href="${FLASH_URL}" target="_blank" rel="noopener noreferrer">โหลดไฟล์ Excel</a>`;
  open_(head('อัปเดตยอดขาย')+`<div class="db"><div class="fl ${f?'no':''}"><i>${f?'!':'1'}</i><b>FlashSalebyClass_Report</b>${l}<small>${f?`ไฟล์นี้เป็นยอดวันที่ ${thd(f.date)} ไม่ใช่วันนี้ ยอดรวม ${nf(f.total,0)} บาท`:S.flash?'ยอดรอบใหม่จะแทนที่รอบก่อน ('+hm(S.at)+') ไม่บวกซ้ำ':'เลือกไฟล์ยอดขายของวันนี้'}</small></div>
  <label class="dz" id="dz"><b>${f?'เลือกไฟล์ใหม่':'เลือกไฟล์ หรือลากมาวาง'}</b><small>เลือกแล้วหน้าจอเปลี่ยนเป็นยอดล่าสุดทันที</small><input class="vh" type="file" id="fi" accept=".xlsx,.xls"></label>${err?`<p class="er" role="alert">${esc(err)}</p>`:''}${f?`<button type="button" class="bt" id="go" style="width:100%">ใช้เป็นยอดของวันที่ ${thd(f.date)}</button>`:''}</div>`);
